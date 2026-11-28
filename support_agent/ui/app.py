@@ -1,4 +1,4 @@
-"""Interface de l'agent (onglets Chat et Track a ticket).
+"""Interface de l'agent (onglets Chat, Track a ticket et A file of tickets).
 
     streamlit run support_agent/ui/app.py     # l'API doit tourner (API_URL dans .env)
 """
@@ -10,6 +10,7 @@ from typing import Any
 import streamlit as st
 
 from support_agent.ui.client import ClientAPI, ErreurAPI
+from support_agent.ui.fichier import onglet_fichier
 
 LIBELLES = {
     "resolu": "✅ Solved",
@@ -136,11 +137,13 @@ def main() -> None:
     st.sidebar.button("New conversation", on_click=nouvelle_conversation)
     st.sidebar.caption("Level-1 IT support. Answers come from validated knowledge-base "
                        "articles; critical cases go straight to a technician.")
-    chat, suivi = st.tabs(["Chat", "Track a ticket"])
+    chat, suivi, fichier = st.tabs(["Chat", "Track a ticket", "A file of tickets"])
     with chat:
         onglet_chat()
     with suivi:
         onglet_suivi()
+    with fichier:
+        onglet_fichier(client())
 
 
 main()

@@ -39,6 +39,11 @@ class ClientAPI:
     def sante(self) -> dict[str, Any]:
         return self._appel("GET", "/health")
 
+    def assist_csv(self, contenu: bytes) -> dict[str, Any]:
+        """Envoie un fichier CSV de tickets à /assist/csv (classement + tri)."""
+        return self._appel("POST", "/assist/csv", content=contenu,
+                           headers={"Content-Type": "text/csv"})
+
     def ticket(self, ident: str) -> dict[str, Any]:
         return self._appel("GET", f"/tickets/{ident}")
 

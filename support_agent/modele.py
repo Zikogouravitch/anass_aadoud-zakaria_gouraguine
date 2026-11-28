@@ -232,15 +232,23 @@ class ModeleSupport:
         return frequents
 
     def predire(self, texte: str, k: int = 3) -> Prediction:
-        original = texte.strip()
-        texte = self.corriger(original)
-        corrige = texte if texte != original else ""
-        p = self._predire(texte, k)
-        p.texte, p.texte_corrige = original, corrige
-        return p
+        return self.predire_lot([texte], k)[0]
 
-    def _predire(self, texte: str, k: int) -> Prediction:
-        vecteur = self.encodeur.encode([texte])
+    def predire_lot(self, textes: list[str], k: int = 3) -> list[Prediction]:
+        """Plusieurs messages d'un coup : MiniLM encode tout le lot en une fois (fichiers CSV)."""
+        originaux = [t.strip() for t in textes]
+        corriges = [self.corriger(t) for t in originaux]
+        vecteurs = self.encodeur.encode(corriges) if corriges else np.zeros((0, 0))
+        sortie = []
+        for i, (original, texte) in enumerate(zip(originaux, corriges, strict=True)):
+            p = self._predire(texte, k, vecteurs[i:i + 1])
+            p.texte, p.texte_corrige = original, (texte if texte != original else "")
+            sortie.append(p)
+        return sortie
+
+    def _predire(self, texte: str, k: int, vecteur: np.ndarray | None = None) -> Prediction:
+        if vecteur is None:
+            vecteur = self.encodeur.encode([texte])
         proba = self.probabilites([texte], vecteur).iloc[0].sort_values(ascending=False)
         probable, confiance = str(proba.index[0]), float(proba.iloc[0])
         vague = trop_vague(texte)

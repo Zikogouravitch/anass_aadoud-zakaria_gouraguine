@@ -15,10 +15,13 @@ from contextlib import asynccontextmanager, suppress
 from dataclasses import asdict
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, status
+import pandas as pd
+from fastapi import Body, Depends, FastAPI, Header, HTTPException, Query, Request, status
 
 from support_agent import __version__
 from support_agent.api.schemas import (
+    AssistReponse,
+    AssistRequete,
     ChatReponse,
     ChatRequete,
     MajTicket,
@@ -28,6 +31,7 @@ from support_agent.api.schemas import (
     TicketCreation,
     TicketReponse,
 )
+from support_agent.assistant_fichier import FichierInvalide, lire_csv, traiter
 from support_agent.config import get_settings
 from support_agent.conversation import Action, Conversation, Etat, Modele, Moteur
 from support_agent.modele import ModeleSupport
@@ -159,6 +163,25 @@ def creer_app(modele: Modele | None = None, conversations: Conversations | None 
                        ) -> list[TicketReponse]:
         """Tickets pour les techniciens : cas critiques et priorité haute en tête."""
         return [TicketReponse(**t.en_dict()) for t in s.tickets.lister(statut, limite)]
+
+    @app.post("/assist", response_model=AssistReponse, dependencies=protege)
+    def assister(req: AssistRequete, s: ServicesDep) -> AssistReponse:
+        """Classe un lot de messages et le trie pour le technicien, cas critiques en tête."""
+        df = pd.DataFrame({"ligne": range(1, len(req.textes) + 1),
+                           "text": [" ".join(t.split()) for t in req.textes]})
+        df = df[df["text"] != ""]
+        return AssistReponse(**traiter(s.modele, df))
+
+    @app.post("/assist/csv", response_model=AssistReponse, dependencies=protege)
+    def assister_csv(s: ServicesDep, contenu: Annotated[bytes, Body(
+            media_type="text/csv", description="Fichier CSV de tickets (2 Mo, 2000 lignes)")],
+                     ) -> AssistReponse:
+        """Même traitement pour un fichier CSV envoyé tel quel (Content-Type: text/csv)."""
+        try:
+            df = lire_csv(contenu)
+        except FichierInvalide as e:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from e
+        return AssistReponse(**traiter(s.modele, df))
 
     @app.patch("/tickets/{ident}", response_model=TicketReponse, dependencies=protege)
     def maj_ticket(ident: str, req: MajTicket, s: ServicesDep) -> TicketReponse:

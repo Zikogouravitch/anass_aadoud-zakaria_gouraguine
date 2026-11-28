@@ -110,6 +110,42 @@ class TicketReponse(BaseModel):
     note: str
 
 
+class AssistRequete(BaseModel):
+    """Lot de messages à classer (version JSON de /assist)."""
+
+    textes: list[str] = Field(min_length=1, max_length=2000)
+
+    @field_validator("textes")
+    @classmethod
+    def verifier(cls, v: list[str]) -> list[str]:
+        if any(len(t) > TAILLE_MAX for t in v):
+            raise ValueError(f"un message dépasse {TAILLE_MAX} caractères")
+        if not any(t.strip() for t in v):
+            raise ValueError("aucun message non vide")
+        return v
+
+
+class LigneAssist(BaseModel):
+    ligne: int
+    text: str
+    categorie: str
+    categorie_probable: str
+    confiance: float
+    priorite: str
+    critique: bool
+    groupe: str
+    delai: str
+    article: str
+    titre_article: str
+    technicien_requis: bool
+    raison: str
+
+
+class AssistReponse(BaseModel):
+    resume: dict[str, Any]
+    lignes: list[LigneAssist]
+
+
 class MajTicket(BaseModel):
     statut: Statut
     note: str = Field(default="", max_length=TAILLE_MAX)

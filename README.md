@@ -77,8 +77,12 @@ streamlit run support_agent/ui/app.py             # interface : http://localhost
 | `GET /tickets/{id}` | Suivi d'un ticket |
 | `GET /tickets?statut=ouvert` | Liste pour les techniciens, cas critiques en tête |
 | `PATCH /tickets/{id}` | Mise à jour par un technicien : `{"statut": "en_cours" \| "resolu" \| "ferme", "note": "..."}` |
+| `POST /assist` | Classe un lot de messages `{"textes": [...]}` et le trie : cas critiques en tête, hors sujet à la fin |
+| `POST /assist/csv` | Même traitement pour un fichier CSV envoyé tel quel (`Content-Type: text/csv`, 2 Mo et 2 000 lignes au plus) |
 
 Si `API_KEY` est rempli dans `.env`, chaque appel (sauf `/health`) doit envoyer l'en-tête `X-API-Key`.
+
+Onglet **A file of tickets** : un CSV de tickets (colonne `text`, `message` ou `description`) est classé, puis trié pour les techniciens (critiques en tête), avec export du résultat.
 
 Parcours d'une conversation : solution citée (essai 1) → article suivant (essai 2) → ticket pré-rempli proposé → créé après confirmation → identifiant affiché et suivi dans l'onglet « Track a ticket ». Un cas critique est escaladé tout de suite ; un message vague reçoit une question de précision ; un hors sujet est refusé poliment.
 
@@ -135,9 +139,10 @@ Dernière mesure de départ (`jeu_validation.csv`, 120 messages) : F1 macro **0,
 | --- | --- |
 | `support_agent/` | Cœur : configuration, données, modèle, base de connaissances, escalade |
 | `support_agent/datasets/` | Téléchargement, étiquetage et fusion des sources (Tobi-Bueck, Super User, CLINC150) |
-| `support_agent/api/` | API FastAPI (`/health`, `/predict`, `/chat`, `/tickets`) |
+| `support_agent/api/` | API FastAPI (`/health`, `/predict`, `/chat`, `/tickets`, `/assist`) |
 | `support_agent/escalade.py`, `tickets.py` | Règles d'escalade, tickets (création, suivi) |
-| `support_agent/ui/` | Interface Streamlit (onglets Chat et Track a ticket) et client HTTP |
+| `support_agent/assistant_fichier.py` | Fichier CSV de tickets : lecture, classement par lot, tri |
+| `support_agent/ui/` | Interface Streamlit (onglets Chat, Track a ticket, A file of tickets) et client HTTP |
 | `data/sample/` | Jeu d'essai versionné (100 tickets, 57 articles, 20 cas du jeu d'or) |
 | `data/eval/` | Jeux d'évaluation écrits à la main : validation (120) et indépendant (126) |
 | `tests/` | Tests pytest |

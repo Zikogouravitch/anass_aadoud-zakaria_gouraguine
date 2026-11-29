@@ -137,6 +137,14 @@ def demarrer_interface(port: int, url_api: str, navigateur: bool) -> None:  # pr
     bootstrap.run(str(APP), False, [], options)
 
 
+def sortie_en_utf8() -> None:
+    """Journal redirigé vers un fichier (CI, raccourci) : UTF-8 au lieu de cp1252, sinon les
+    accents deviennent illisibles. Dans une vraie console, Windows affiche déjà l'Unicode."""
+    for flux in (sys.stdout, sys.stderr):
+        if hasattr(flux, "reconfigure") and not flux.isatty():
+            flux.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv: list[str] | None = None) -> None:  # pragma: no cover - testé en vrai (exe)
     p = argparse.ArgumentParser(prog="SupportAgent", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -144,6 +152,7 @@ def main(argv: list[str] | None = None) -> None:  # pragma: no cover - testé en
     p.add_argument("--port-api", type=int, default=8000)
     p.add_argument("--port-ui", type=int, default=8501)
     args = p.parse_args(argv)
+    sortie_en_utf8()
 
     livre = dossier_livre()
     accueil = Path(os.environ.get("SUPPORT_AGENT_HOME") or Path.home() / ".support_agent")

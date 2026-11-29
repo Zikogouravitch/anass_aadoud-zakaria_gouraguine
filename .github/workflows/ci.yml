@@ -317,7 +317,10 @@ jobs:
             curl -fsS http://127.0.0.1:8781/health 2>/dev/null | grep -q '"modele_charge":true' && break
             sleep 2
           done
-          curl -fsS http://127.0.0.1:8781/health | tee /dev/stderr | grep -q '"modele_charge":true'
+          # (pas de tee vers stderr : le fichier spécial est absent de Git Bash sous Windows)
+          sante=$(curl -fsS http://127.0.0.1:8781/health)
+          echo "$sante"
+          echo "$sante" | grep -q '"modele_charge":true'
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8521/_stcore/health 2>/dev/null | grep -q ok && break; sleep 2; done
           curl -fsS http://127.0.0.1:8521/_stcore/health | grep -q ok
           MDP=$(grep '^employe' "$SUPPORT_AGENT_HOME/comptes_demo.txt" | awk '{print $2}')

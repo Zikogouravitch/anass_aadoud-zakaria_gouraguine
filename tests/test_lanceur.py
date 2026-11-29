@@ -178,3 +178,21 @@ def test_attendre_le_modele() -> None:
         assert sante["modele_charge"] is True  # a attendu le 3e appel
     finally:
         serveur.shutdown()
+
+
+def test_journal_en_utf8() -> None:
+    import io
+
+    class Fichier(io.TextIOWrapper):
+        pass
+
+    brut = io.BytesIO()
+    flux = Fichier(brut, encoding="cp1252")
+    anciens = sys.stdout, sys.stderr
+    sys.stdout = sys.stderr = flux
+    try:
+        lanceur.sortie_en_utf8()
+        print("données · modèle chargé", flush=True)
+    finally:
+        sys.stdout, sys.stderr = anciens
+    assert brut.getvalue().decode("utf-8").rstrip() == "données · modèle chargé"

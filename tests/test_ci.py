@@ -203,6 +203,8 @@ def test_job_exe(ci: dict[str, Any]) -> None:
     assert positions == sorted(positions)  # construit, lancé, vérifié, zippé
     assert 'PATH="/c/Windows/System32:/c/Windows:/usr/bin"' in run  # sans Python
     assert "--sans-navigateur" in run and "::add-mask::" in run
+    # Git Bash sous Windows n'a pas /dev/stderr (le 1er run a échoué sur `tee /dev/stderr`)
+    assert "/dev/stderr" not in run
     envoi = next(e for e in job["steps"] if "upload-artifact" in str(e.get("uses", "")))
     assert envoi["with"] == {"name": "exe", "path": "exe/"}
 

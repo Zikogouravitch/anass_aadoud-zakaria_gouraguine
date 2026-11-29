@@ -20,7 +20,7 @@ from support_agent.tickets import Tickets
 from support_agent.ui import statistiques as ui_stats
 from support_agent.ui.client import ClientAPI, ErreurAPI
 from tests.conftest import creer_app_test as creer_app
-from tests.conftest import ouvrir_app
+from tests.conftest import html_de, ouvrir_app
 from tests.test_chat import Bouchon, Reglages
 
 
@@ -184,14 +184,17 @@ def _stats_de_test(dossier: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, 
 def test_onglet_statistiques(dossier: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     stats = _stats_de_test(dossier, monkeypatch)
     monkeypatch.setattr(ClientAPI, "stats", lambda self: stats)
-    at = ouvrir_app().run()
-    tuiles = {m.label: m.value for m in at.tabs[3].metric}
-    assert tuiles["Tickets"] == "3" and tuiles["Solved by the agent"] == "20%"
-    assert tuiles["Helpful answers"] == "100%" and tuiles["Conversations"] == "6"
+    at = ouvrir_app(page="stats").run()
+    tuiles = {t["label"]: t["valeur"] for t in ui_stats.tuiles(stats)}
+    assert tuiles["Tickets"] == 3 and tuiles["Solved by the agent"] == "20%"
+    assert tuiles["Helpful answers"] == "100%" and tuiles["Conversations"] == 6
+    page = html_de(at)
+    for label, valeur in tuiles.items():  # cartes KPI affichées
+        assert f'<span class="sa-kpi-label">{label}</span>' in page
+        assert f'<div class="sa-kpi-value">{valeur}</div>' in page
     assert len(at.get("vega_lite_chart")) == 3  # tickets, incidents, priorité
-    assert any("Great" in m.value for m in at.markdown)
-    tableau = at.dataframe[-1].value
-    assert {"Tickets", "Incidents"} <= set(tableau["Table"])
+    assert "Great" in page  # dernier commentaire
+    assert '<td class="table">Tickets</td>' in page and '<td class="table">Incidents</td>' in page
 
 
 def test_barres() -> None:
@@ -205,14 +208,15 @@ def test_barres() -> None:
 
 
 def test_onglet_statistiques_vide_et_erreur(monkeypatch: pytest.MonkeyPatch) -> None:
-    at = ouvrir_app().run()  # statistiques vides (conftest)
+    at = ouvrir_app(page="stats").run()  # statistiques vides (conftest)
     assert any("no data yet" in i.value for i in at.info)
+    assert "No comments yet" in html_de(at)
 
     def panne(self: ClientAPI) -> dict[str, Any]:
         raise ErreurAPI("API injoignable (http://x)")
 
     monkeypatch.setattr(ClientAPI, "stats", panne)
-    at = ouvrir_app().run()
+    at = ouvrir_app(page="stats").run()
     assert any("API injoignable" in e.value for e in at.error)
 
 
@@ -224,7 +228,7 @@ def test_rafraichir(monkeypatch: pytest.MonkeyPatch) -> None:
         return calculer([], [], [])
 
     monkeypatch.setattr(ClientAPI, "stats", stats)
-    at = ouvrir_app().run()
+    at = ouvrir_app(page="stats").run()
     at.run()  # pas de nouvel appel : les statistiques sont gardées dans la session
     assert len(appels) == 1
     at.button(key="stats-rafraichir").click().run()
@@ -251,7 +255,7 @@ def test_avis_dans_le_chat(monkeypatch: pytest.MonkeyPatch) -> None:
     at.text_input(key="commentaire-c1").set_value("Very fast")
     at.button(key="avis-oui-c1").click().run()
     assert envoyes == [("c1", True, "Very fast")]
-    assert any("Thank you for your feedback" in c.value for c in at.caption)
+    assert "Thank you for your feedback" in html_de(at)
 
 
 def test_avis_dans_le_chat_erreur(monkeypatch: pytest.MonkeyPatch) -> None:

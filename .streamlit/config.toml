@@ -1,0 +1,24 @@
+# Réglages Streamlit de l'interface (T18). Streamlit lit ce fichier dans le dossier où il est
+# lancé : `streamlit run support_agent/ui/app.py` depuis la racine du projet (Docker : /app).
+#
+# Le thème clair / sombre de l'application n'est PAS ici : il est choisi par l'utilisateur
+# (bouton) et appliqué par support_agent/ui/style.py. Ici, seulement la base des widgets
+# natifs, alignée sur les couleurs du mode clair.
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"            # pas de bouton « Deploy »
+showSidebarNavigation = false      # la navigation est celle de l'application
+
+[theme]
+base = "light"
+primaryColor = "#5b5bd6"
+backgroundColor = "#f5f6f8"
+secondaryBackgroundColor = "#f8f9fb"
+textColor = "#101828"
+borderColor = "#d0d5dd"
+baseRadius = "8px"
+buttonRadius = "8px"
+showSidebarBorder = false

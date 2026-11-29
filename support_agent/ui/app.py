@@ -1,9 +1,13 @@
-"""Interface de l'agent (onglets Chat, Track a ticket, A file of tickets, Statistics).
+"""Interface de l'agent : Chat, Track a ticket, A file of tickets, Statistics.
 
     streamlit run support_agent/ui/app.py     # l'API doit tourner (API_URL dans .env)
 
 Connexion obligatoire (T15). L'employé voit Chat et Track a ticket ; le technicien voit
 aussi A file of tickets et Statistics. Le jeton est gardé dans la session du navigateur.
+
+Design (T18) : navigation dans la barre latérale, thème clair / sombre (bouton, mémorisé),
+styles dans `style.py`, composants HTML dans `composants.py`. Ce fichier ne fait que la
+mise en page et les appels à l'API (inchangés).
 """
 
 from __future__ import annotations
@@ -12,20 +16,31 @@ from typing import Any
 
 import streamlit as st
 
+from support_agent.ui import composants as ui
 from support_agent.ui.client import ClientAPI, ErreurAPI, ErreurAuthentification
 from support_agent.ui.fichier import onglet_fichier
 from support_agent.ui.statistiques import onglet_statistiques
+from support_agent.ui.style import appliquer, basculer_theme, theme_courant
 
-LIBELLES = {
-    "resolu": "✅ Solved",
-    "non_resolu": "❌ Not solved",
-    "technicien": "🧑‍🔧 Talk to a technician",
-    "confirmer_ticket": "🎫 Create ticket",
-    "annuler": "Cancel",
+TITRE = "IT support agent"
+# page -> (libellé, icône, réservée aux techniciens)
+PAGES = {"chat": ("Chat", ":material/forum:", False),
+         "suivi": ("Track a ticket", ":material/manage_search:", False),
+         "fichier": ("A file of tickets", ":material/table_view:", True),
+         "stats": ("Statistics", ":material/monitoring:", True)}
+# action -> (libellé, icône, bouton principal ?)
+ACTIONS = {
+    "resolu": ("Solved", ":material/check_circle:", True),
+    "non_resolu": ("Not solved", ":material/cancel:", False),
+    "technicien": ("Talk to a technician", ":material/engineering:", False),
+    "confirmer_ticket": ("Create ticket", ":material/confirmation_number:", True),
+    "annuler": ("Cancel", ":material/close:", False),
 }
-COULEURS_PRIORITE = {"high": "red", "medium": "orange", "low": "green"}
-STATUTS = {"ouvert": "🟡 Open", "en_cours": "🔵 In progress", "resolu": "🟢 Resolved",
-           "ferme": "⚪ Closed"}
+SUGGESTIONS = ["My VPN keeps disconnecting every 10 minutes",
+               "I forgot my password and my account is locked",
+               "Outlook crashes when I open an attachment",
+               "The printer on my floor shows a paper jam"]
+FINS = {"resolue", "ticket_cree", "fermee"}  # conversation terminée : on demande un avis
 
 
 def client() -> ClientAPI:
@@ -33,10 +48,15 @@ def client() -> ClientAPI:
     return ClientAPI(jeton=st.session_state.get("jeton"))
 
 
+# --- session ------------------------------------------------------------------------------
+
 def deconnecter(message: str | None = None) -> None:
-    """Oublie le jeton et toute la session : retour à l'écran de connexion."""
+    """Oublie le jeton et toute la session (sauf le thème) : retour à la connexion."""
+    theme = st.session_state.get("theme")
     for cle in list(st.session_state.keys()):
         del st.session_state[cle]
+    if theme:
+        st.session_state.theme = theme
     if message:
         st.session_state.message_connexion = message
 
@@ -48,36 +68,28 @@ def connecter(nom: str, mot_de_passe: str) -> None:
         st.session_state.message_connexion = str(e)
         return
     st.session_state.update(jeton=r["access_token"], nom=r["nom"], role=r["role"],
-                            message_connexion=None)
+                            message_connexion=None, page="chat")
 
 
-def ecran_connexion() -> None:
-    st.caption("Sign in to continue.")
-    with st.form("connexion"):
-        nom = st.text_input("Username", key="nom_connexion")
-        mot_de_passe = st.text_input("Password", type="password", key="mdp_connexion")
-        envoye = st.form_submit_button("Sign in")
-    if envoye:
-        connecter(nom, mot_de_passe)
-        if st.session_state.get("jeton"):
-            st.rerun()
-    if st.session_state.get("message_connexion"):
-        st.error(st.session_state.message_connexion)
+def aller(page: str) -> None:
+    st.session_state.page = page
 
 
 def _etat() -> Any:
     s = st.session_state
     s.setdefault("conversation_id", None)
-    s.setdefault("tours", [])  # liste de (role, texte)
+    s.setdefault("tours", [])  # liste de (role, texte, article ou None)
     s.setdefault("derniere", None)  # dernière réponse de l'API
     s.setdefault("erreur", None)
     return s
 
 
+# --- appels à l'API (logique inchangée) ----------------------------------------------------
+
 def envoyer(message: str | None = None, action: str | None = None) -> None:
     s = _etat()
     if message:
-        s.tours.append(("user", message))
+        s.tours.append(("user", message, None))
     try:
         rep = client().chat(message, s.conversation_id, action)
     except ErreurAuthentification as e:
@@ -89,17 +101,14 @@ def envoyer(message: str | None = None, action: str | None = None) -> None:
     s.erreur = None
     s.conversation_id = rep["conversation_id"]
     s.derniere = rep
-    s.tours.append(("assistant", rep["message"]))
+    s.tours.append(("assistant", rep["message"], rep.get("article")))
     if rep.get("ticket"):
-        s.numero_ticket = rep["ticket"]["id"]  # pré-rempli dans l'onglet de suivi
+        s.numero_ticket = rep["ticket"]["id"]  # pré-rempli dans la page de suivi
 
 
 def nouvelle_conversation() -> None:
     s = _etat()
     s.conversation_id, s.tours, s.derniere, s.erreur = None, [], None, None
-
-
-FINS = {"resolue", "ticket_cree", "fermee"}  # conversation terminée : on demande un avis
 
 
 def envoyer_avis(utile: bool) -> None:
@@ -117,119 +126,203 @@ def envoyer_avis(utile: bool) -> None:
     st.session_state.pop("stats", None)  # les statistiques seront recalculées
 
 
+def suivre(ident: str) -> None:
+    """« Track this ticket » : ouvre la page de suivi avec le ticket déjà chargé."""
+    st.session_state.numero_ticket = ident
+    st.session_state.suivi_auto = True
+    st.session_state.page = "suivi"
+
+
+# --- écran de connexion -------------------------------------------------------------------
+
+def ecran_connexion() -> None:
+    with st.container(key="login"):
+        gauche, droite = st.columns([1.15, 1], gap="large")
+        gauche.html(ui.panneau_connexion())
+        with droite:
+            with st.container(key="theme-login", horizontal=True, horizontal_alignment="right"):
+                sombre = theme_courant() == "dark"
+                st.button("Light mode" if sombre else "Dark mode", on_click=basculer_theme,
+                          icon=":material/light_mode:" if sombre else ":material/dark_mode:",
+                          type="tertiary", key="theme-connexion")
+            with st.container(key="card-login"):
+                st.html('<div class="sa-login-title">Welcome back</div>'
+                        '<div class="sa-login-sub">Sign in to your support workspace.</div>')
+                with st.form("connexion", border=False):
+                    nom = st.text_input("Username", key="nom_connexion", autocomplete="username",
+                                        placeholder="e.g. j.martin")
+                    mot_de_passe = st.text_input("Password", type="password", key="mdp_connexion",
+                                                 autocomplete="current-password",
+                                                 placeholder="Your password")
+                    envoye = st.form_submit_button("Sign in", type="primary", width="stretch",
+                                                   icon=":material/login:")
+                if envoye:
+                    connecter(nom, mot_de_passe)
+                    if st.session_state.get("jeton"):
+                        st.rerun()
+                if st.session_state.get("message_connexion"):
+                    st.error(st.session_state.message_connexion, icon=":material/lock:")
+                st.html('<div class="sa-login-foot">No account yet? Ask your IT team. Passwords '
+                        "are never shown to the assistant.</div>")
+
+
+# --- barre latérale -------------------------------------------------------------------------
+
+def pages_autorisees(technicien: bool) -> list[str]:
+    return [p for p, (_, _, reservee) in PAGES.items() if technicien or not reservee]
+
+
+def barre_laterale(technicien: bool, page: str) -> None:
+    with st.sidebar:
+        st.html(ui.marque())
+        st.html(ui.nav_label("Workspace"))
+        with st.container(key="nav"):
+            for cle in pages_autorisees(technicien):
+                libelle, icone, _ = PAGES[cle]
+                st.button(libelle, icon=icone, key=f"nav-{cle}", on_click=aller, args=(cle,),
+                          type="primary" if cle == page else "secondary", width="stretch")
+        st.html(ui.nav_label("Account"))
+        with st.container(key="compte"):
+            st.html(ui.utilisateur(str(st.session_state.get("nom")), technicien))
+            sombre = theme_courant() == "dark"
+            st.button("Light mode" if sombre else "Dark mode", on_click=basculer_theme,
+                      icon=":material/light_mode:" if sombre else ":material/dark_mode:",
+                      key="theme-bouton", width="stretch")
+            st.button("Sign out", on_click=deconnecter, icon=":material/logout:",
+                      key="deconnexion", width="stretch")
+
+
+# --- page Chat ----------------------------------------------------------------------------
+
 def zone_avis() -> None:
     s = _etat()
     if s.conversation_id in s.get("avis_donnes", set()):
-        st.caption("Thank you for your feedback!")
+        st.html(ui.encadre("Thank you for your feedback!", "success", "favorite"))
         return
-    st.write("**Was this helpful?**")
-    st.text_input("Comment (optional)", key=f"commentaire-{s.conversation_id}",
-                  max_chars=1000)
-    oui, non = st.columns(2)
-    oui.button("👍 Yes", key=f"avis-oui-{s.conversation_id}", on_click=envoyer_avis,
-               kwargs={"utile": True})
-    non.button("👎 No", key=f"avis-non-{s.conversation_id}", on_click=envoyer_avis,
-               kwargs={"utile": False})
+    with st.container(key="card-avis-chat"):
+        st.html(ui.titre_carte("Was this helpful?", "rate_review",
+                               "Your answer improves the assistant's statistics."))
+        st.text_input("Comment (optional)", key=f"commentaire-{s.conversation_id}",
+                      max_chars=1000, placeholder="Tell us what worked or what did not")
+        with st.container(horizontal=True):
+            st.button("Yes", icon=":material/thumb_up:", key=f"avis-oui-{s.conversation_id}",
+                      on_click=envoyer_avis, kwargs={"utile": True})
+            st.button("No", icon=":material/thumb_down:", key=f"avis-non-{s.conversation_id}",
+                      on_click=envoyer_avis, kwargs={"utile": False})
 
 
-def bandeau(rep: dict[str, Any]) -> None:
-    p = rep.get("prediction") or {}
-    if not p:
+def fil_de_discussion(s: Any) -> str:
+    messages = []
+    derniere = len(s.tours) - 1
+    for i, (role, texte, article) in enumerate(s.tours):
+        if role == "user":
+            messages.append(ui.message_utilisateur(texte))
+        else:
+            meta = ""
+            if i == derniere and s.derniere:
+                meta = ui.meta_prediction(s.derniere.get("prediction"),
+                                          s.derniere.get("tentative") or 0)
+            messages.append(ui.message_agent(texte, article, meta))
+    return ui.fil(messages)
+
+
+def boutons_actions(rep: dict[str, Any], n: int) -> None:
+    actions = [a for a in rep.get("actions", []) if a in ACTIONS]
+    if not actions:
         return
-    couleur = COULEURS_PRIORITE.get(p.get("priorite", ""), "gray")
-    critique = " · :red[**critical**]" if p.get("critique") else ""
-    st.caption(f"Category **{p['categorie']}** ({p['confiance']:.0%}) · priority "
-               f":{couleur}[{p['priorite']}]{critique}"
-               + (f" · attempt {rep['tentative']}" if rep.get("tentative") else ""))
+    with st.container(key="actions", horizontal=True):
+        for action in actions:
+            libelle, icone, principal = ACTIONS[action]
+            st.button(libelle, icon=icone, key=f"{action}-{n}",
+                      type="primary" if principal else "secondary",
+                      on_click=envoyer, kwargs={"action": action})
 
 
 def onglet_chat() -> None:
     s = _etat()
-    for role, texte in s.tours:
-        with st.chat_message(role):
-            st.markdown(texte.replace("\n", "  \n"))
-    rep = s.derniere
-    if rep:
-        bandeau(rep)
-        if rep.get("brouillon_ticket"):
-            b = rep["brouillon_ticket"]
-            with st.expander("Pre-filled ticket (created only if you confirm)", expanded=True):
-                st.table({"Field": ["Category", "Team", "Priority", "Response time", "Reason",
-                                    "Articles tried", "Description"],
-                          "Value": [b["categorie"], b["groupe"], b["priorite"], b["delai"],
-                                    b["motif"], ", ".join(b["articles_essayes"]) or "—",
-                                    b["description"]]})
-        if rep.get("ticket"):
-            st.success(f"Ticket **{rep['ticket']['id']}** created · team "
-                       f"{rep['ticket']['groupe']} · response within {rep['ticket']['delai']}")
-        colonnes = st.columns(max(1, len(rep.get("actions", []))))
-        for col, action in zip(colonnes, rep.get("actions", []), strict=False):
-            if action in LIBELLES:
-                col.button(LIBELLES[action], key=f"{action}-{len(s.tours)}",
-                           on_click=envoyer, kwargs={"action": action})
-        if rep.get("etat") in FINS:
-            zone_avis()
-    if s.erreur:
-        st.error(s.erreur)
+    with st.container(key="page-chat"):
+        gauche, droite = st.columns([4, 1.3], vertical_alignment="bottom")
+        gauche.html(ui.entete("Chat", "Your AI assistant for level-1 IT support."))
+        droite.button("New conversation", on_click=nouvelle_conversation, key="nouvelle",
+                      icon=":material/add_comment:", width="stretch",
+                      disabled=not s.tours)
+        if not s.tours:
+            st.html(ui.accueil_chat(str(s.get("nom") or "there")))
+            with st.container(key="suggestions"):
+                for ligne in (SUGGESTIONS[:2], SUGGESTIONS[2:]):
+                    for col, texte in zip(st.columns(2), ligne, strict=True):
+                        col.button(texte, key=f"suggestion-{SUGGESTIONS.index(texte)}",
+                                   icon=":material/arrow_outward:", on_click=envoyer,
+                                   kwargs={"message": texte}, width="stretch")
+        else:
+            st.html(fil_de_discussion(s))
+        rep = s.derniere
+        if rep:
+            if rep.get("brouillon_ticket"):
+                st.html(ui.brouillon_ticket(rep["brouillon_ticket"]))
+            if rep.get("ticket"):
+                st.html(ui.ticket_cree(rep["ticket"]))
+                st.button("Track this ticket", icon=":material/manage_search:", key="suivre",
+                          on_click=suivre, args=(rep["ticket"]["id"],))
+            boutons_actions(rep, len(s.tours))
+            if rep.get("etat") in FINS:
+                zone_avis()
+        if s.erreur:
+            st.error(s.erreur, icon=":material/error:")
     message = st.chat_input("Describe your IT problem (in English)", max_chars=2000)
     if message and message.strip():  # espaces seuls : ignorés, rien n'est envoyé
         envoyer(message=" ".join(message.split()))
         st.rerun()
 
 
+# --- page Track a ticket ------------------------------------------------------------------
+
 def onglet_suivi() -> None:
     _etat()
-    with st.form("suivi"):
-        ident = st.text_input("Ticket number", placeholder="INC-00001", key="numero_ticket")
-        envoye = st.form_submit_button("Track")
-    if not (envoye and ident.strip()):
+    st.html(ui.entete("Track a ticket", "Follow the progress of a ticket with its number."))
+    with st.container(key="card-recherche"), st.form("suivi", border=False):
+        champ, bouton = st.columns([4, 1], vertical_alignment="bottom")
+        ident = champ.text_input("Ticket number", placeholder="INC-00001", key="numero_ticket")
+        envoye = bouton.form_submit_button("Track", icon=":material/search:", type="primary",
+                                           width="stretch")
+    auto = st.session_state.pop("suivi_auto", False)
+    if not ((envoye or auto) and ident.strip()):
+        st.html(ui.vide("confirmation_number", "Enter a ticket number",
+                        "You received it when the ticket was created, e.g. INC-00001."))
         return
     try:
         t = client().ticket(ident.strip())
+    except ErreurAuthentification as e:
+        deconnecter(str(e))
+        st.rerun()
     except ErreurAPI as e:
-        st.error(str(e))
+        st.error(str(e), icon=":material/error:")
         return
-    st.subheader(f"{t['id']} · {STATUTS.get(t['statut'], t['statut'])}")
-    if t["critique"]:
-        st.error("Critical incident: handled first.")
-    col1, col2, col3 = st.columns(3)
-    col1.metric("Priority", t["priorite"])
-    col2.metric("Team", t["groupe"])
-    col3.metric("Response time", t["delai"])
-    st.write(f"**Description** : {t['description']}")
-    st.caption(f"Category {t['categorie']} · reason {t['motif']} · articles tried: "
-               f"{', '.join(t['articles_essayes']) or '—'} · created {t['cree_le']} · "
-               f"updated {t['maj_le']}")
-    if t["note"]:
-        st.info(f"Technician note: {t['note']}")
+    st.html(ui.suivi_ticket(t))
 
+
+# --- assemblage ---------------------------------------------------------------------------
 
 def main() -> None:
-    st.set_page_config(page_title="IT support agent", page_icon="🛠️")
-    st.title("IT support agent")
+    st.set_page_config(page_title=TITRE, page_icon=":material/support_agent:", layout="wide",
+                       initial_sidebar_state="auto")  # fermée sur téléphone
+    appliquer()
     if not st.session_state.get("jeton"):
         ecran_connexion()
         return
     technicien = st.session_state.get("role") == "technicien"
-    st.sidebar.write(f"Signed in as **{st.session_state.get('nom')}** "
-                     f"({'technician' if technicien else 'employee'})")
-    st.sidebar.button("Sign out", on_click=deconnecter)
-    st.sidebar.button("New conversation", on_click=nouvelle_conversation)
-    st.sidebar.caption("Level-1 IT support. Answers come from validated knowledge-base "
-                       "articles; critical cases go straight to a technician.")
-    noms = ["Chat", "Track a ticket"]
-    if technicien:  # le tri d'un fichier et les statistiques sont réservés aux techniciens
-        noms += ["A file of tickets", "Statistics"]
-    onglets = st.tabs(noms)
-    with onglets[0]:
+    page = st.session_state.get("page", "chat")
+    if page not in pages_autorisees(technicien):  # un employé ne voit pas les pages technicien
+        page = st.session_state.page = "chat"
+    barre_laterale(technicien, page)
+    if page == "chat":
         onglet_chat()
-    with onglets[1]:
+    elif page == "suivi":
         onglet_suivi()
-    if technicien:
-        with onglets[2]:
-            onglet_fichier(client())
-        with onglets[3]:
-            onglet_statistiques(client())
+    elif page == "fichier":
+        onglet_fichier(client())
+    else:
+        onglet_statistiques(client())
 
 
 main()

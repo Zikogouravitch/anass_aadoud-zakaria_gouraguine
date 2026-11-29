@@ -111,7 +111,7 @@ python -m support_agent.comptes lister
 | `/chat`, `/predict`, `POST /tickets`, `/feedback` | ses propres conversations | toutes |
 | `GET /tickets/{id}` | ses propres tickets | tous |
 | `GET /tickets`, `PATCH /tickets/{id}`, `/assist`, `/stats` | refusé (403) | oui |
-| Onglets de l'interface | Chat, Track a ticket | les 4 |
+| Pages de l'interface | Chat, Track a ticket | les 4 |
 
 - Sans jeton, ou jeton faux ou expiré : 401 ; l'interface revient à l'écran de connexion.
 - Les mots de passe sont stockés hachés (scrypt avec sel) dans `tickets/comptes.json`, hors Git.
@@ -122,9 +122,31 @@ Onglet **Statistics** : conversations, taux de résolution par l'agent, tickets 
 
 Les conversations, tickets et avis sont gardés dans `tickets/` (JSON Lines, hors Git) et relus au démarrage : un redémarrage de l'API ne perd rien.
 
-Onglet **A file of tickets** : un CSV de tickets (colonne `text`, `message` ou `description`) est classé, puis trié pour les techniciens (critiques en tête), avec export du résultat, et deux graphiques : tickets du fichier par catégorie (« Off-topic » et « Undetermined » toujours en bas) et par priorité.
+Page **A file of tickets** : un CSV de tickets (colonne `text`, `message` ou `description`) est classé, puis trié pour les techniciens (critiques en tête), avec export du résultat, et deux graphiques : tickets du fichier par catégorie (« Off-topic » et « Undetermined » toujours en bas) et par priorité.
 
-Parcours d'une conversation : solution citée (essai 1) → article suivant (essai 2) → ticket pré-rempli proposé → créé après confirmation → identifiant affiché et suivi dans l'onglet « Track a ticket ». Un cas critique est escaladé tout de suite ; un message vague reçoit une question de précision ; un hors sujet est refusé poliment.
+Parcours d'une conversation : solution citée (essai 1) → article suivant (essai 2) → ticket pré-rempli proposé → créé après confirmation → identifiant affiché et suivi dans la page « Track a ticket ». Un cas critique est escaladé tout de suite ; un message vague reçoit une question de précision ; un hors sujet est refusé poliment.
+
+### Design de l'interface
+
+Interface de type SaaS : navigation dans une barre latérale, en-têtes de page, cartes, badges et indicateurs, en **thème clair ou sombre**.
+
+| Page | Ce qu'on y voit |
+| --- | --- |
+| Connexion | Panneau de présentation de l'application et formulaire |
+| Chat | Accueil avec 4 suggestions, bulles employé / assistant, solution en carte (article, étapes numérotées, quand appeler un technicien), ce que l'agent a compris (catégorie, confiance, priorité), brouillon de ticket en sections, ticket créé avec son numéro, avis |
+| Track a ticket | Carte du ticket : statut, chronologie Open → In progress → Resolved → Closed, priorité, équipe, délai, description, note du technicien |
+| A file of tickets | Indicateurs, 2 graphiques, tableau avec recherche, filtres (priorité, catégorie, critiques seuls), badges, pagination, export du fichier complet ou de la vue filtrée |
+| Statistics | Cartes KPI, graphiques dans des cartes, derniers avis, tableau des données |
+
+- **Thème** : bouton « Dark mode / Light mode » (barre latérale et écran de connexion). Le changement est immédiat et mémorisé dans un cookie `sa_theme` : il est gardé après une déconnexion et à la visite suivante.
+- **Fichiers** : `support_agent/ui/style.py` (couleurs des deux thèmes et feuille de style unique), `support_agent/ui/composants.py` (cartes, badges, messages, tableau ; tout texte est échappé), `.streamlit/config.toml` (base des widgets). Les pages (`app.py`, `fichier.py`, `statistiques.py`) n'ont pas de style à elles.
+- Contrastes vérifiés par les tests (`tests/test_design.py`, WCAG AA) ; affichage testé à 390 px de large (téléphone) ; animations coupées si le système demande moins d'animations.
+- Lancer Streamlit depuis la racine du projet (Docker : `/app`) pour que `.streamlit/config.toml` soit lu. Captures avant / après dans `docs/design/`.
+
+| Avant | Après (clair) | Après (sombre) |
+| --- | --- | --- |
+| ![](docs/design/avant/04_chat_ticket_cree.png) | ![](docs/design/apres_clair/05_chat_ticket_cree.png) | ![](docs/design/apres_sombre/05_chat_ticket_cree.png) |
+| ![](docs/design/avant/06_fichier_tickets.png) | ![](docs/design/apres_clair/07_fichier_tickets.png) | ![](docs/design/apres_sombre/07_fichier_tickets.png) |
 
 ## Avec Docker
 
@@ -213,11 +235,12 @@ Dernière mesure de départ (`jeu_validation.csv`, 120 messages) : F1 macro **0,
 | `support_agent/comptes.py`, `securite.py` | Comptes (mots de passe hachés) et jetons JWT, droits par rôle |
 | `support_agent/escalade.py`, `tickets.py` | Règles d'escalade, tickets (création, suivi) |
 | `support_agent/assistant_fichier.py` | Fichier CSV de tickets : lecture, classement par lot, tri |
-| `support_agent/ui/` | Interface Streamlit (onglets Chat, Track a ticket, A file of tickets, Statistics) et client HTTP |
+| `support_agent/ui/` | Interface Streamlit (pages Chat, Track a ticket, A file of tickets, Statistics), client HTTP, système de design (`style.py`, `composants.py`) |
+| `.streamlit/config.toml` | Réglages Streamlit (base des widgets, pas de bouton Deploy) |
 | `data/sample/` | Jeu d'essai versionné (100 tickets, 57 articles, 20 cas du jeu d'or) |
 | `data/eval/` | Jeux d'évaluation écrits à la main : validation (120) et indépendant (126) |
 | `tests/` | Tests pytest |
-| `docs/` | Cadrage (semaine 1) et fiches de suivi |
+| `docs/` | Cadrage (semaine 1), fiches de suivi, résultats des parties, captures du design (`docs/design/`) |
 | `Dockerfile`, `docker-compose.yml` | Image et services (api, ui, train) |
 
 Les modèles entraînés (`models/*.joblib`), les tickets créés (`tickets/`) et le fichier `.env` ne sont jamais versionnés.

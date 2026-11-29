@@ -1,4 +1,4 @@
-"""Interface (onglet Chat) et client HTTP, sans API réelle."""
+"""Interface (pages Chat et Track a ticket) et client HTTP, sans API réelle."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import httpx
 import pytest
 
 from support_agent.ui.client import ClientAPI, ErreurAPI
-from tests.conftest import ouvrir_app
+from tests.conftest import html_de, ouvrir_app
 
 APP = str(Path(__file__).resolve().parent.parent / "support_agent" / "ui" / "app.py")
 
@@ -104,27 +104,43 @@ def faux_chat(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, ...]]:
 
 def test_app_conversation(faux_chat: list[tuple[Any, ...]]) -> None:
     at = ouvrir_app().run()
-    assert at.title[0].value == "IT support agent"
+    assert "How can I help you today" in html_de(at)  # accueil avec suggestions
     at.chat_input[0].set_value("My VPN drops").run()
     assert faux_chat[0] == ("My VPN drops", None, None)
-    textes = [m.markdown[0].value for m in at.chat_message]
-    assert textes[0] == "My VPN drops" and "KB-NET-01" in textes[1]
-    assert any("Category **reseau**" in c.value for c in at.caption)
+    page = html_de(at)
+    assert '<div class="sa-bubble-user">My VPN drops</div>' in page  # bulle de l'employé
+    assert '<span class="sa-kb">KB-NET-01</span>' in page  # carte solution
+    assert "<li><div>Restart</div></li>" in page  # étape numérotée
+    assert "Network" in page and "95%" in page and "Medium" in page  # ce que l'agent a compris
     boutons = [b.label for b in at.button]
-    assert "✅ Solved" in boutons and "🧑‍🔧 Talk to a technician" in boutons
+    assert "Solved" in boutons and "Talk to a technician" in boutons
 
-    next(b for b in at.button if b.label.startswith("🧑")).click().run()
+    next(b for b in at.button if b.label == "Talk to a technician").click().run()
     assert faux_chat[1] == (None, "c1", "technicien")
-    assert at.table[0].value is not None  # brouillon de ticket affiché
-    assert ":red[**critical**]" in " ".join(c.value for c in at.caption)
+    page = html_de(at)
+    assert "Ticket draft" in page and "You asked to talk to a technician" in page  # brouillon
+    critique = '<span class="sa-ic" aria-hidden="true">warning</span>Critical</span>'
+    assert f'<span class="sa-badge danger">{critique}' in page
 
-    next(b for b in at.button if b.label == "🎫 Create ticket").click().run()
+    next(b for b in at.button if b.label == "Create ticket").click().run()
     assert faux_chat[2] == (None, "c1", "confirmer_ticket")
-    assert "INC-00001" in at.success[0].value
-    assert at.text_input(key="numero_ticket").value == "INC-00001"  # pré-rempli
+    assert '<div class="sa-ticket-id">INC-00001</div>' in html_de(at)  # ticket créé
+    assert at.session_state["numero_ticket"] == "INC-00001"  # pré-rempli pour le suivi
 
-    next(b for b in at.sidebar.button if b.label == "New conversation").click().run()
-    assert len(at.chat_message) == 0
+    at.button(key="suivre").click().run()  # « Track this ticket »
+    assert at.session_state["page"] == "suivi"
+    assert at.text_input(key="numero_ticket").value == "INC-00001"
+
+    at.session_state["page"] = "chat"
+    at.run()
+    at.button(key="nouvelle").click().run()
+    assert at.session_state["tours"] == [] and "How can I help you today" in html_de(at)
+
+
+def test_suggestion_envoie_le_message(faux_chat: list[tuple[Any, ...]]) -> None:
+    at = ouvrir_app().run()
+    at.button(key="suggestion-0").click().run()
+    assert faux_chat[0] == ("My VPN keeps disconnecting every 10 minutes", None, None)
 
 
 def test_app_suivi_ticket(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -134,14 +150,16 @@ def test_app_suivi_ticket(monkeypatch: pytest.MonkeyPatch) -> None:
         raise ErreurAPI("Erreur 404 : ticket inconnu")
 
     monkeypatch.setattr(ClientAPI, "ticket", ticket)
-    at = ouvrir_app().run()
+    at = ouvrir_app(page="suivi").run()
     at.button(key="FormSubmitter:suivi-Track").click().run()  # champ vide : rien
-    assert not at.subheader
+    assert "Enter a ticket number" in html_de(at)
     at.text_input(key="numero_ticket").set_value("INC-00001")
     at.button(key="FormSubmitter:suivi-Track").click().run()
-    assert at.subheader[0].value == "INC-00001 · 🟡 Open"
-    assert at.metric[1].value == "Network"
-    assert "We are on it" in at.info[0].value and at.error  # cas critique signalé
+    page = html_de(at)
+    assert '<div class="sa-ticket-id">INC-00001</div>' in page
+    assert "sa-tl-step current" in page  # chronologie : Open est l'étape en cours
+    assert "Network" in page and "4 hours" in page and "We are on it" in page
+    assert "Critical incident: handled first." in page  # cas critique signalé
     at.text_input(key="numero_ticket").set_value("INC-00404")
     at.button(key="FormSubmitter:suivi-Track").click().run()
     assert "ticket inconnu" in at.error[0].value

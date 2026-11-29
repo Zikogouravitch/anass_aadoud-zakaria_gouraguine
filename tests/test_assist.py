@@ -18,7 +18,7 @@ from support_agent.stockage import Conversations
 from support_agent.tickets import Tickets
 from support_agent.ui.client import ClientAPI, ErreurAPI
 from tests.conftest import creer_app_test as creer_app
-from tests.conftest import ouvrir_app
+from tests.conftest import html_de, ouvrir_app
 from tests.test_chat import Bouchon, Reglages
 
 # --- lecture du fichier -------------------------------------------------------------
@@ -194,12 +194,14 @@ def test_onglet_fichier(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(ClientAPI, "assist_csv", assist)
     monkeypatch.setattr(st, "file_uploader", lambda *a, **kw: FauxFichier())
-    at = ouvrir_app().run()
+    at = ouvrir_app(page="fichier").run()
     assert appels == [b"text\nvpn\n"]
-    assert [m.value for m in at.tabs[2].metric] == ["6", "1", "2", "1"]  # onglet fichier
-    assert "critical ticket(s) at the top" in at.error[0].value
-    tableau = at.dataframe[0].value
-    assert tableau.iloc[0]["Line"] == 4 and tableau.iloc[0]["Critical"] == "⚠️ yes"
+    page = html_de(at)
+    valeurs = [v.split("<")[0] for v in page.split('class="sa-kpi-value">')[1:]]
+    assert valeurs == ["6", "1", "2", "1"]  # tickets, critiques, technicien, hors sujet
+    assert "critical ticket(s) at the top" in page
+    premiere = page.split("<tbody>")[1].split("</tr>")[0]  # 1re ligne du tableau trié
+    assert 'class="critique"' in premiere and '<td class="num">4</td>' in premiere
     at.run()  # même fichier : pas de nouvel envoi
     assert len(appels) == 1
 
@@ -210,5 +212,5 @@ def test_onglet_fichier_erreur(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(ClientAPI, "assist_csv", panne)
     monkeypatch.setattr(st, "file_uploader", lambda *a, **kw: FauxFichier())
-    at = ouvrir_app().run()
+    at = ouvrir_app(page="fichier").run()
     assert "aucune colonne de texte" in at.error[0].value

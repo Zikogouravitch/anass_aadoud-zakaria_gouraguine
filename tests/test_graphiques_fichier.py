@@ -15,27 +15,26 @@ from streamlit.testing.v1 import AppTest
 from support_agent.config import EVAL
 from support_agent.ui import statistiques as ui_stats
 from support_agent.ui.client import ClientAPI
-from tests.conftest import ouvrir_app
+from tests.conftest import html_de, ouvrir_app
 from tests.test_assist import FauxFichier, _traiter
-
-ONGLET_FICHIER = 2
 
 
 def _graphiques(at: AppTest) -> list[Any]:
-    return list(at.tabs[ONGLET_FICHIER].get("vega_lite_chart"))
+    return list(at.get("vega_lite_chart"))  # la page affichée est celle du fichier
 
 
 def test_graphiques_apres_depot(monkeypatch: pytest.MonkeyPatch) -> None:
     resultat = _traiter()
     monkeypatch.setattr(ClientAPI, "assist_csv", lambda self, contenu: resultat)
     monkeypatch.setattr(st, "file_uploader", lambda *a, **kw: FauxFichier())
-    at = ouvrir_app().run()
+    at = ouvrir_app(page="fichier").run()
     assert len(_graphiques(at)) == 2  # par catégorie, par priorité
 
 
 def test_pas_de_graphique_sans_fichier() -> None:
-    at = ouvrir_app().run()
+    at = ouvrir_app(page="fichier").run()
     assert _graphiques(at) == []
+    assert "No file yet" in html_de(at)  # état vide
 
 
 def test_categories_classees_avec_hors_sujet() -> None:

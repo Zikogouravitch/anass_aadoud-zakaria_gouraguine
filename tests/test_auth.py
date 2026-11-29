@@ -22,6 +22,7 @@ from support_agent.comptes import CompteInvalide, Comptes, Role, hacher, verifie
 from support_agent.stockage import Conversations
 from support_agent.tickets import Tickets
 from support_agent.ui.client import ClientAPI, ErreurAuthentification
+from tests.conftest import html_de, pages_visibles
 from tests.test_chat import Bouchon
 from tests.test_ui import APP
 
@@ -233,29 +234,34 @@ def test_ecran_de_connexion(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(ClientAPI, "login", login)
     at = AppTest.from_file(APP, default_timeout=30).run()
-    assert not at.tabs and at.button(key="FormSubmitter:connexion-Sign in")
+    assert not pages_visibles(at) and at.button(key="FormSubmitter:connexion-Sign in")
+    assert "Level-1 IT support" in html_de(at)  # panneau de présentation
     at.text_input(key="nom_connexion").set_value("alice")
     at.text_input(key="mdp_connexion").set_value("faux")
     at.button(key="FormSubmitter:connexion-Sign in").click().run()
-    assert "incorrect" in at.error[0].value and not at.tabs
+    assert "incorrect" in at.error[0].value and not pages_visibles(at)
     at.text_input(key="mdp_connexion").set_value(MDP)
     at.button(key="FormSubmitter:connexion-Sign in").click().run()
-    assert [t.label for t in at.tabs] == ["Chat", "Track a ticket"]  # employé : 2 onglets
-    assert "alice" in at.sidebar.markdown[0].value
+    assert pages_visibles(at) == ["Chat", "Track a ticket"]  # employé : 2 pages
+    assert "alice" in html_de(at) and "Employee" in html_de(at)
     next(b for b in at.sidebar.button if b.label == "Sign out").click().run()
-    assert not at.tabs and "jeton" not in at.session_state
+    assert not pages_visibles(at) and "jeton" not in at.session_state
 
 
 def test_onglets_du_technicien() -> None:
-    from tests.conftest import ouvrir_app
+    from tests.conftest import ouvrir_app, pages_visibles
 
     at = ouvrir_app("technicien").run()
-    assert [t.label for t in at.tabs] == ["Chat", "Track a ticket", "A file of tickets",
-                                          "Statistics"]
+    assert pages_visibles(at) == ["Chat", "Track a ticket", "A file of tickets", "Statistics"]
+    at.button(key="nav-stats").click().run()
+    assert at.session_state["page"] == "stats"
+    employe = ouvrir_app("employe", page="stats").run()  # page interdite : retour au chat
+    assert employe.session_state["page"] == "chat" and "nav-stats" not in [
+        b.key for b in employe.sidebar.button]
 
 
 def test_session_expiree_revient_a_la_connexion(monkeypatch: pytest.MonkeyPatch) -> None:
-    from tests.conftest import ouvrir_app
+    from tests.conftest import ouvrir_app, pages_visibles
 
     def expire(self: ClientAPI, *a: Any, **kw: Any) -> dict[str, Any]:
         raise ErreurAuthentification("Erreur 401 : session expirée : reconnectez-vous")
@@ -263,7 +269,7 @@ def test_session_expiree_revient_a_la_connexion(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(ClientAPI, "chat", expire)
     at = ouvrir_app("employe").run()
     at.chat_input[0].set_value("My VPN drops").run()
-    assert not at.tabs and "expirée" in at.error[0].value
+    assert not pages_visibles(at) and "expirée" in at.error[0].value
 
 
 def test_client_envoie_le_jeton_et_signale_le_401() -> None:

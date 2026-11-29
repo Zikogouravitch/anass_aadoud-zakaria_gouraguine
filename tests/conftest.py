@@ -91,8 +91,9 @@ def creer_app_test(*args: Any, role: str = "technicien", nom: str = "testeur",
     return app
 
 
-def ouvrir_app(role: str = "technicien") -> Any:
-    """L'interface avec une session déjà ouverte (sans passer par l'écran de connexion)."""
+def ouvrir_app(role: str = "technicien", page: str = "chat") -> Any:
+    """L'interface avec une session déjà ouverte (sans passer par l'écran de connexion),
+    sur la page demandée : chat, suivi, fichier ou stats."""
     from streamlit.testing.v1 import AppTest
 
     from tests.test_ui import APP
@@ -101,4 +102,15 @@ def ouvrir_app(role: str = "technicien") -> Any:
     at.session_state["jeton"] = "jeton-de-test"
     at.session_state["nom"] = "testeur"
     at.session_state["role"] = role
+    at.session_state["page"] = page
     return at
+
+
+def html_de(at: Any) -> str:
+    """Tout le HTML des composants (st.html) de la page affichée."""
+    return " ".join(str(h.value) for h in at.html)
+
+
+def pages_visibles(at: Any) -> list[str]:
+    """Libellés de la navigation (barre latérale) ; vide sur l'écran de connexion."""
+    return [b.label for b in at.sidebar.button if str(b.key or "").startswith("nav-")]

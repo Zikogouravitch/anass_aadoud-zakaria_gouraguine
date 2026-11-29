@@ -26,6 +26,7 @@ ENV HF_HUB_OFFLINE=1
 
 # 3. Code et données versionnées (base de connaissances, jeux d'évaluation).
 COPY support_agent ./support_agent
+COPY .streamlit ./.streamlit
 COPY data/sample ./data/sample
 COPY data/eval ./data/eval
 

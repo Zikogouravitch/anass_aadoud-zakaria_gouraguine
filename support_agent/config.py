@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -39,8 +40,10 @@ RACINE = PAQUET.parent
 # - installée avec pip (paquet .whl, T16) : les fichiers en lecture seule (base de
 #   connaissances, jeux d'évaluation, thème) sont DANS le paquet ; ce qui s'écrit (modèle,
 #   données téléchargées, tickets, comptes) va dans ~/.support_agent ou SUPPORT_AGENT_HOME.
-# Installé par pip = rangé dans site-packages ; sinon sources (y compris /app dans Docker)
-DEPUIS_LES_SOURCES = not ({"site-packages", "dist-packages"} & set(PAQUET.parts))
+# Installé par pip = rangé dans site-packages ; exécutable Windows (.exe, T17) = « gelé »
+# par PyInstaller ; sinon sources (y compris /app dans Docker)
+GELE = bool(getattr(sys, "frozen", False))
+DEPUIS_LES_SOURCES = not (GELE or {"site-packages", "dist-packages"} & set(PAQUET.parts))
 RESSOURCES = RACINE / "data" if DEPUIS_LES_SOURCES else PAQUET / "donnees"
 ACCUEIL = dossier("SUPPORT_AGENT_HOME",
                   RACINE if DEPUIS_LES_SOURCES else Path.home() / ".support_agent")

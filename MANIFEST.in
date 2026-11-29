@@ -3,4 +3,5 @@ include README.md requirements.txt requirements.lock setup.py
 recursive-include data/sample *.csv
 recursive-include data/eval *.csv *.json
 include .streamlit/config.toml
+recursive-include windows *.py *.spec *.ico
 global-exclude *.py[cod] __pycache__

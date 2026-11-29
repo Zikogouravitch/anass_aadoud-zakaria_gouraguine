@@ -271,10 +271,93 @@ jobs:
           name: paquets
           path: dist/
 
+  # 6. Exécutable Windows (T17) : construit avec PyInstaller, lancé SANS Python (PATH vidé)
+  #    avec le modèle entraîné et MiniLM livrés dedans, puis zippé pour la Release
+  exe:
+    needs: [tests, modele]
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-dev.lock
+      - name: Dépendances (versions du lock) et PyInstaller
+        run: |
+          pip install -r requirements-dev.lock
+          pip install "pyinstaller==6.22.3"
+      - name: Récupération du modèle entraîné
+        uses: actions/download-artifact@v4
+        with:
+          name: modele
+          path: modele-ci
+      - name: MiniLM téléchargé une fois, livré dans l'exe (aucun téléchargement au lancement)
+        run: |
+          HF_HOME="$RUNNER_TEMP/hf" python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2', device='cpu')"
+      - name: Construction (PyInstaller)
+        run: |
+          export SUPPORT_AGENT_MODELE="$PWD/modele-ci/models/support.joblib" SUPPORT_AGENT_HF="$RUNNER_TEMP/hf"
+          pyinstaller windows/SupportAgent.spec --noconfirm
+          du -sh dist/SupportAgent
+      - name: L'exe démarre sans Python et répond
+        run: |
+          set -eu
+          export SUPPORT_AGENT_HOME="$RUNNER_TEMP/accueil"
+          mkdir -p "$RUNNER_TEMP/ailleurs"
+          cd "$RUNNER_TEMP/ailleurs"
+          # PATH réduit au strict Windows : si l'exe avait besoin de Python, il échouerait
+          PATH="/c/Windows/System32:/c/Windows:/usr/bin" "$GITHUB_WORKSPACE/dist/SupportAgent/SupportAgent.exe" \
+            --sans-navigateur --port-api 8781 --port-ui 8521 > exe.log 2>&1 &
+          for i in $(seq 1 90); do
+            curl -fsS http://127.0.0.1:8781/health 2>/dev/null | grep -q '"modele_charge":true' && break
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8781/health | tee /dev/stderr | grep -q '"modele_charge":true'
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8521/_stcore/health 2>/dev/null | grep -q ok && break; sleep 2; done
+          curl -fsS http://127.0.0.1:8521/_stcore/health | grep -q ok
+          MDP=$(grep '^employe' "$SUPPORT_AGENT_HOME/comptes_demo.txt" | awk '{print $2}')
+          echo "::add-mask::$MDP"
+          jeton=$(curl -fsS -X POST http://127.0.0.1:8781/login -H 'Content-Type: application/json' \
+                  -d "{\"nom\":\"employe\",\"mot_de_passe\":\"$MDP\"}" \
+                  | python -c "import json,sys; print(json.load(sys.stdin)['access_token'])")
+          curl -fsS -X POST http://127.0.0.1:8781/chat -H "Authorization: Bearer $jeton" \
+               -H 'Content-Type: application/json' \
+               -d '{"message":"My VPN keeps disconnecting every 10 minutes"}' | grep -q '"id":"KB-NET-01"'
+          echo "Exe : API, interface, comptes de démo et KB-NET-01 OK, sans Python"
+          taskkill //IM SupportAgent.exe //F || true
+      - name: Journal de l'exe (en cas d'échec)
+        if: failure()
+        run: cat "$RUNNER_TEMP/ailleurs/exe.log" || true
+      - name: Archive zip (à décompresser, puis double clic sur SupportAgent.exe)
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' support_agent/__init__.py)
+          mkdir -p exe
+          7z a -tzip -mx=7 "exe/SupportAgent-$version-windows.zip" ./dist/SupportAgent > /dev/null
+          ls -l exe
+          {
+            echo "## Exécutable Windows (T17)"
+            echo
+            echo "| Fichier | Taille |"
+            echo "| --- | --- |"
+            echo "| \`SupportAgent-$version-windows.zip\` | $(du -h exe/*.zip | cut -f1) |"
+            echo
+            echo "Lancé sans Python : modèle chargé, interface OK, connexion avec un compte de démo, \`/chat\` répond KB-NET-01."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Exécutable téléchargeable
+        uses: actions/upload-artifact@v4
+        with:
+          name: exe
+          path: exe/
+
   # 5. Release GitHub : seulement pour un tag v*, quand tout le reste est vert
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [paquet, docker]
+    needs: [paquet, docker, exe]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -285,17 +368,25 @@ jobs:
         with:
           name: paquets
           path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: exe
+          path: dist
       - name: Le tag correspond à la version du paquet
         run: |
           version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' support_agent/__init__.py)
           test "$GITHUB_REF_NAME" = "v$version" || {
             echo "::error::tag $GITHUB_REF_NAME, mais support_agent/__init__.py dit $version"; exit 1; }
-          ls dist/support_agent-"$version"-py3-none-any.whl dist/support_agent-"$version".tar.gz
-      - name: Publication de la Release (.whl et .tar.gz)
+          test -s "docs/releases/v$version.md" || {
+            echo "::error::docs/releases/v$version.md absent : écrire les notes de version"; exit 1; }
+          ls dist/support_agent-"$version"-py3-none-any.whl dist/support_agent-"$version".tar.gz dist/SupportAgent-"$version"-windows.zip
+      - name: Publication de la Release (.whl, .tar.gz et exécutable Windows)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           option=""
           case "$GITHUB_REF_NAME" in v0.*) option="--prerelease";; esac
+          # notes écrites à la main (docs/releases/vX.Y.Z.md), suivies du lien « Full Changelog »
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
-            --title "Agent_support_info $GITHUB_REF_NAME" --generate-notes --verify-tag $option
+            --title "Agent_support_info $GITHUB_REF_NAME" \
+            --notes-file "docs/releases/$GITHUB_REF_NAME.md" --generate-notes --verify-tag $option

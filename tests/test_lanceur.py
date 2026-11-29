@@ -1,0 +1,180 @@
+"""Tests de T17 : lanceur de l'exécutable Windows et recette PyInstaller.
+
+Critère de fin : double clic sur SupportAgent.exe, l'interface s'ouvre et répond, sans Python
+installé. L'exécutable lui-même est construit et lancé par le job `exe` de la CI (Windows) ;
+ici, on teste le lanceur et la recette.
+"""
+
+from __future__ import annotations
+
+import ast
+import http.server
+import json
+import sys
+import threading
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from support_agent import config, lanceur
+from support_agent.comptes import Comptes, Role
+from support_agent.config import RACINE
+
+SPEC = RACINE / "windows" / "SupportAgent.spec"
+
+
+def test_dossier_livre_sources_et_gele(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    assert lanceur.dossier_livre() == RACINE  # depuis les sources
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path), raising=False)
+    assert lanceur.dossier_livre() == tmp_path  # une fois gelé : dossier de PyInstaller
+
+
+def test_config_gelee_comme_un_paquet(monkeypatch: pytest.MonkeyPatch) -> None:
+    import importlib
+
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    try:
+        c = importlib.reload(config)
+        assert c.GELE and not c.DEPUIS_LES_SOURCES
+        assert c.RESSOURCES == c.PAQUET / "donnees"  # même place que dans le .whl
+        assert c.COMMANDE_ENTRAINEMENT == "support-agent-train"
+    finally:
+        monkeypatch.delattr(sys, "frozen")
+        importlib.reload(config)
+    assert config.DEPUIS_LES_SOURCES
+
+
+def test_preparer_environnement(tmp_path: Path) -> None:
+    livre, accueil = tmp_path / "livre", tmp_path / "accueil"
+    (livre / "models").mkdir(parents=True)
+    env = lanceur.preparer_environnement(livre, accueil)
+    assert env["SUPPORT_AGENT_HOME"] == str(accueil) and "MODELS_DIR" not in env
+    assert env["TICKETS_DIR"] == str(accueil / "tickets") and "HF_HOME" not in env
+    assert len(env["JWT_SECRET"]) >= 32
+    (livre / "models" / "support.joblib").write_bytes(b"x")
+    (livre / "huggingface").mkdir()
+    env2 = lanceur.preparer_environnement(livre, accueil)
+    assert env2["JWT_SECRET"] == env["JWT_SECRET"]  # même secret : on reste connecté
+    assert env2["MODELS_DIR"] == str(livre / "models")  # modèle livré dans l'exe
+    assert env2["HF_HOME"] == str(livre / "huggingface") and env2["HF_HUB_OFFLINE"] == "1"
+
+
+def test_comptes_de_demo_au_premier_lancement(tmp_path: Path) -> None:
+    comptes = Comptes(tmp_path / "comptes.json")
+    crees = lanceur.comptes_de_demo(tmp_path, comptes)
+    assert set(crees) == {"employe", "technicien"}
+    assert comptes.authentifier("employe", crees["employe"]) is not None
+    compte = comptes.authentifier("technicien", crees["technicien"])
+    assert compte is not None and compte.role == Role.TECHNICIEN
+    texte = (tmp_path / lanceur.FICHIER_COMPTES).read_text(encoding="utf-8")
+    assert crees["employe"] in texte and crees["technicien"] in texte
+    assert lanceur.comptes_de_demo(tmp_path, comptes) == {}  # ensuite : rien de nouveau
+
+
+def test_port_libre() -> None:
+    import socket
+
+    with socket.socket() as occupe:
+        occupe.bind(("127.0.0.1", 0))
+        occupe.listen()
+        pris = occupe.getsockname()[1]
+        autre = lanceur.port_libre(pris)
+        assert autre != pris and autre > 0
+    libre = lanceur.port_libre(0)
+    assert libre > 0
+
+
+def test_attendre_api() -> None:
+    class Sante(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:  # noqa: N802
+            corps = json.dumps({"status": "ok", "modele_charge": True}).encode()
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(corps)
+
+        def log_message(self, *a: Any) -> None:
+            pass
+
+    serveur = http.server.HTTPServer(("127.0.0.1", 0), Sante)
+    threading.Thread(target=serveur.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{serveur.server_port}"
+        assert lanceur.attendre_api(url)["modele_charge"] is True
+    finally:
+        serveur.shutdown()
+    with pytest.raises(TimeoutError):
+        lanceur.attendre_api(f"http://127.0.0.1:{lanceur.port_libre(0)}", delai=1)
+
+
+def test_demarrer_api(monkeypatch: pytest.MonkeyPatch) -> None:
+    import uvicorn
+
+    vus: list[Any] = []
+
+    class Serveur:
+        def __init__(self, cfg: Any) -> None:
+            vus.append(cfg)
+
+        def run(self) -> None:
+            vus.append("lancé")
+
+    monkeypatch.setattr(uvicorn, "Server", Serveur)
+    fil = lanceur.demarrer_api(8123)
+    fil.join(timeout=5)
+    assert vus[0].port == 8123 and vus[0].host == "127.0.0.1" and vus[1] == "lancé"
+    assert fil.daemon  # s'arrête avec la fenêtre
+
+
+# --- recette PyInstaller ------------------------------------------------------------------
+
+
+def test_recette_pyinstaller() -> None:
+    texte = SPEC.read_text(encoding="utf-8")
+    ast.parse(texte)  # syntaxe Python valide
+    for attendu in ('"data" / "sample"', '"data" / "eval"', '".streamlit" / "config.toml"',
+                    '"support_agent/donnees/sample"', '"ui" / "app.py"', '"models"',
+                    '"huggingface/hub"', 'collect_data_files("streamlit")',
+                    'collect_submodules("support_agent")', "console=True", "SupportAgent.ico"):
+        assert attendu in texte, attendu
+    assert (RACINE / "windows" / "SupportAgent.ico").read_bytes()[:4] == b"\x00\x00\x01\x00"
+    entree = (RACINE / "windows" / "SupportAgent.py").read_text(encoding="utf-8")
+    assert "freeze_support()" in entree and "from support_agent.lanceur import main" in entree
+
+
+def test_l_exe_ne_livre_rien_de_prive() -> None:
+    texte = SPEC.read_text(encoding="utf-8")
+    for prive in ('".env"', "comptes.json", "tickets", "independant_lu"):
+        assert prive not in texte, prive
+
+
+def test_options_de_l_interface() -> None:
+    options = lanceur.options_interface(8521, "http://127.0.0.1:8781", navigateur=False)
+    assert options["server.address"] == "127.0.0.1"  # pas d'alerte du pare-feu Windows
+    assert options["server.port"] == 8521 and options["server.headless"] is True
+    assert options["global.developmentMode"] is False and options["logger.level"] == "warning"
+    assert options["theme.base"] == "light" and options["client.toolbarMode"] == "minimal"
+    assert options["client.showSidebarNavigation"] is False  # booléen, pas "false"
+    assert lanceur.options_interface(1, "x", navigateur=True)["server.headless"] is False
+
+
+def test_attendre_le_modele() -> None:
+    reponses = iter([{"modele_charge": False}, {"modele_charge": False}, {"modele_charge": True}])
+
+    class Sante(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:  # noqa: N802
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(json.dumps(next(reponses)).encode())
+
+        def log_message(self, *a: Any) -> None:
+            pass
+
+    serveur = http.server.HTTPServer(("127.0.0.1", 0), Sante)
+    threading.Thread(target=serveur.serve_forever, daemon=True).start()
+    try:
+        sante = lanceur.attendre_api(f"http://127.0.0.1:{serveur.server_port}", modele=True)
+        assert sante["modele_charge"] is True  # a attendu le 3e appel
+    finally:
+        serveur.shutdown()

@@ -158,7 +158,7 @@ def test_release_seulement_sur_un_tag(ci: dict[str, Any]) -> None:
     assert declencheurs["push"]["tags"] == ["v*"]
     job = ci["jobs"]["release"]
     assert job["if"] == "startsWith(github.ref, 'refs/tags/v')"
-    assert job["needs"] == ["paquet", "docker"]  # tout le reste doit être vert
+    assert job["needs"] == ["paquet", "docker", "exe"]  # tout le reste doit être vert
     assert job["permissions"] == {"contents": "write"}  # seul job qui écrit
     assert ci["permissions"] == {"contents": "read"}
     for nom, autre in ci["jobs"].items():
@@ -167,6 +167,9 @@ def test_release_seulement_sur_un_tag(ci: dict[str, Any]) -> None:
     run = _commandes(job)
     assert run.index('test "$GITHUB_REF_NAME" = "v$version"') < run.index("gh release create")
     assert "--verify-tag" in run and "dist/*" in run and "--prerelease" in run
+    noms = [e["with"]["name"] for e in job["steps"] if "download-artifact" in str(e.get("uses"))]
+    assert noms == ["paquets", "exe"]  # .whl, .tar.gz et zip de l'exe joints
+    assert 'SupportAgent-"$version"-windows.zip' in run
 
 
 def test_extraction_de_la_version_comme_dans_la_release(ci: dict[str, Any]) -> None:
@@ -183,3 +186,36 @@ def test_extraction_de_la_version_comme_dans_la_release(ci: dict[str, Any]) -> N
     ligne = next(x for x in lignes if x.startswith("__version__"))
     trouve = re.match(regex, ligne)
     assert trouve is not None and trouve.group(1) == __version__
+
+
+# --- T17 : exécutable Windows --------------------------------------------------------------
+
+
+def test_job_exe(ci: dict[str, Any]) -> None:
+    job = ci["jobs"]["exe"]
+    assert job["runs-on"] == "windows-latest" and job["needs"] == ["tests", "modele"]
+    run = _commandes(job)
+    ordre = ["pip install -r requirements-dev.lock", 'pip install "pyinstaller==6.22.3"',
+             "SentenceTransformer(", "pyinstaller windows/SupportAgent.spec",
+             "SupportAgent.exe", '"modele_charge":true', "comptes_demo.txt", "/login",
+             '"id":"KB-NET-01"', "7z a -tzip", "GITHUB_STEP_SUMMARY"]
+    positions = [run.index(x) for x in ordre]
+    assert positions == sorted(positions)  # construit, lancé, vérifié, zippé
+    assert 'PATH="/c/Windows/System32:/c/Windows:/usr/bin"' in run  # sans Python
+    assert "--sans-navigateur" in run and "::add-mask::" in run
+    envoi = next(e for e in job["steps"] if "upload-artifact" in str(e.get("uses", "")))
+    assert envoi["with"] == {"name": "exe", "path": "exe/"}
+
+
+def test_notes_de_version(ci: dict[str, Any]) -> None:
+    """Chaque version publiée a sa page de notes, utilisée par le job release."""
+    from support_agent import __version__
+
+    run = _commandes(ci["jobs"]["release"])
+    assert '--notes-file "docs/releases/$GITHUB_REF_NAME.md"' in run
+    assert run.index('test -s "docs/releases/v$version.md"') < run.index("gh release create")
+    notes = RACINE / "docs" / "releases" / f"v{__version__}.md"
+    texte = notes.read_text(encoding="utf-8")
+    for section in ("### Ajouté", "### Installation", "### Résultats", "### Limites connues"):
+        assert section in texte, section
+    assert f"## {__version__}" in texte and __version__ in texte.split("### Installation")[1]

@@ -44,7 +44,7 @@ mypy support_agent    # types
 
 ### Intégration continue (`.github/workflows/ci.yml`)
 
-À chaque push sur `main` et à chaque pull request, quatre jobs ; un 5e publie la Release quand on pousse un tag `v*` :
+À chaque push sur `main` et à chaque pull request, cinq jobs ; un 6e publie la Release quand on pousse un tag `v*` :
 
 | Job | Étapes |
 | --- | --- |
@@ -52,7 +52,8 @@ mypy support_agent    # types
 | `modele` (si `tests` passe) | construction des données → **entraînement du vrai modèle** → prototype `predict` → mesure sur la validation → bilan des 30 conversations → **tableau des résultats dans l'onglet Summary du run** ; échoue si un objectif tenu régresse (F1 ≥ 0,85, top-1 ≥ 75 %, top-3 ≥ 90 %, ≤ 1 critique manqué, 10 tickets attendus) ; modèle téléchargeable (artifact `modele`) |
 | `docker` (si `tests` et `modele` passent) | construction de l'image → `docker compose up` → `api` et `ui` healthy → `/health` = `ok`, interface sur 8501, `/chat` = 503 sans modèle, utilisateur non root → modèle du job `modele` copié dans le volume → `/chat` répond `KB-NET-01` → journaux en cas d'échec → `docker compose down -v` |
 | `paquet` (si `tests` et `modele` passent) | `python -m build` → `.whl` installé avec ses dépendances dans un environnement **vide** → depuis un autre dossier : compte créé, `support-agent-api` et `support-agent-ui` lancés, `/chat` répond `KB-NET-01` → tailles dans Summary → paquets téléchargeables (artifact `paquets`) |
-| `release` (tag `v*` seulement, si `paquet` et `docker` passent) | vérifie que le tag = la version (`support_agent/__init__.py`) → crée la Release GitHub avec le `.whl` et le `.tar.gz` (`v0.*` : pré-version) ; seul job avec le droit d'écrire |
+| `exe` (Windows, si `tests` et `modele` passent) | PyInstaller avec le modèle entraîné et MiniLM → `SupportAgent.exe` lancé **sans Python** (PATH réduit à Windows) → modèle chargé, interface OK, connexion avec un compte de démo, `/chat` répond `KB-NET-01` → zip téléchargeable (artifact `exe`) |
+| `release` (tag `v*` seulement, si `paquet`, `docker` et `exe` passent) | vérifie que le tag = la version (`support_agent/__init__.py`) → crée la Release GitHub avec le `.whl`, le `.tar.gz` et le zip de l'exécutable (`v0.*` : pré-version) ; seul job avec le droit d'écrire |
 
 Les téléchargements et les vecteurs MiniLM sont gardés en cache entre les runs : seul le 1er run télécharge les données. Le jeu indépendant n'est jamais lu par la CI.
 
@@ -156,7 +157,7 @@ Le `.whl` et le `.tar.gz` sont joints à chaque Release GitHub (onglet **Release
 
 ```powershell
 python -m venv agent ; .\agent\Scripts\activate          # Python 3.11 ou plus
-pip install support_agent-0.14.0-py3-none-any.whl --extra-index-url https://download.pytorch.org/whl/cpu
+pip install support_agent-0.15.0-py3-none-any.whl --extra-index-url https://download.pytorch.org/whl/cpu
 support-agent-comptes demo        # comptes de démo (mots de passe affichés une fois)
 support-agent-train               # 1re fois : données + modèle (~5 min, internet)
 support-agent-api                 # API : http://127.0.0.1:8000/docs
@@ -173,11 +174,34 @@ support-agent-ui                  # interface : http://localhost:8501 (autre ter
 - Le paquet contient le code, la base de connaissances, les jeux d'évaluation et le thème. Il ne contient **ni le modèle** (14 Mo, produit par `support-agent-train`) **ni les tests**.
 - Ce qui s'écrit (modèle, données téléchargées, tickets, comptes, `.env`) va dans `~/.support_agent` (Windows : `C:\Users\<nom>\.support_agent`), ou dans le dossier `SUPPORT_AGENT_HOME`.
 - Depuis les sources (dépôt, Docker), rien ne change : tout reste dans le dossier du projet.
-- La version vient de `support_agent/__init__.py` (`0.14.0`) ; une Release se publie en poussant le tag correspondant :
+- La version vient de `support_agent/__init__.py` (`0.15.0`) ; une Release se publie en poussant le tag correspondant :
 
 ```powershell
-git tag v0.14.0
-git push origin v0.14.0           # la CI teste tout, puis publie la Release
+git tag v0.15.0
+git push origin v0.15.0           # la CI teste tout, puis publie la Release
+```
+
+## Exécutable Windows (.exe), sans Python
+
+Dans la Release : `SupportAgent-0.15.0-windows.zip` (~570 Mo). Le décompresser, puis **double clic sur `SupportAgent\SupportAgent.exe`** :
+
+1. une fenêtre noire affiche l'avancement (chargement du modèle, ~30 s) ;
+2. au 1er lancement, elle affiche les **comptes de démonstration** `employe` et `technicien` (mots de passe aussi dans `%USERPROFILE%\.support_agent\comptes_demo.txt`) ;
+3. le navigateur s'ouvre sur l'interface ; fermer la fenêtre noire arrête l'application.
+
+- Rien à installer : Python, le modèle entraîné et MiniLM sont dans l'exécutable ; **aucun accès à internet**.
+- L'API et l'interface n'écoutent que sur `127.0.0.1` : pas d'alerte du pare-feu Windows, rien n'est visible depuis le réseau. Si les ports 8000 ou 8501 sont pris, d'autres sont choisis.
+- Tickets, conversations et comptes sont gardés dans `%USERPROFILE%\.support_agent` (ou `SUPPORT_AGENT_HOME`) d'un lancement à l'autre.
+- Options : `SupportAgent.exe --sans-navigateur --port-api 8000 --port-ui 8501`.
+
+Construire l'exécutable (Windows, environnement de `requirements-dev.lock`) :
+
+```powershell
+pip install "pyinstaller==6.22.3"
+$env:HF_HOME = "$PWD\build\hf"
+python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2', device='cpu')"
+$env:SUPPORT_AGENT_MODELE = "$PWD\models\support.joblib"; $env:SUPPORT_AGENT_HF = "$PWD\build\hf"
+pyinstaller windows\SupportAgent.spec --noconfirm      # -> dist\SupportAgent\SupportAgent.exe
 ```
 
 ## Avec Docker
@@ -275,5 +299,6 @@ Dernière mesure de départ (`jeu_validation.csv`, 120 messages) : F1 macro **0,
 | `docs/` | Cadrage (semaine 1), fiches de suivi, résultats des parties, captures du design (`docs/design/`) |
 | `Dockerfile`, `docker-compose.yml` | Image et services (api, ui, train) |
 | `setup.py`, `MANIFEST.in`, `support_agent/cli.py` | Paquets `.whl` / `.tar.gz` et commandes `support-agent-*` |
+| `windows/`, `support_agent/lanceur.py` | Exécutable Windows : recette PyInstaller, icône, lanceur (API + interface + navigateur) |
 
 Les modèles entraînés (`models/*.joblib`), les tickets créés (`tickets/`) et le fichier `.env` ne sont jamais versionnés.

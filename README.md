@@ -37,10 +37,22 @@ uv pip compile requirements-dev.txt --universal --python-version 3.11 --index-st
 ## Vérifier
 
 ```powershell
-pytest                # tests
+pytest --cov=support_agent   # tests ; échoue si la couverture passe sous 95 %
 ruff check .          # style
 mypy support_agent    # types
 ```
+
+### Intégration continue (`.github/workflows/ci.yml`)
+
+À chaque push sur `main` et à chaque pull request, trois jobs :
+
+| Job | Étapes |
+| --- | --- |
+| `tests` | installation depuis `requirements-dev.lock` (Python 3.11) → `ruff check .` → `mypy support_agent tests` (code avec l'API, et tests) → pytest avec couverture ≥ 95 % → rapport `coverage.xml` téléchargeable |
+| `modele` (si `tests` passe) | construction des données → **entraînement du vrai modèle** → prototype `predict` → mesure sur la validation → bilan des 30 conversations → **tableau des résultats dans l'onglet Summary du run** ; échoue si un objectif tenu régresse (F1 ≥ 0,85, top-1 ≥ 75 %, top-3 ≥ 90 %, ≤ 1 critique manqué, 10 tickets attendus) ; modèle téléchargeable (artifact `modele`) |
+| `docker` (si `tests` et `modele` passent) | construction de l'image → `docker compose up` → `api` et `ui` healthy → `/health` = `ok`, interface sur 8501, `/chat` = 503 sans modèle, utilisateur non root → modèle du job `modele` copié dans le volume → `/chat` répond `KB-NET-01` → journaux en cas d'échec → `docker compose down -v` |
+
+Les téléchargements et les vecteurs MiniLM sont gardés en cache entre les runs : seul le 1er run télécharge les données. Le jeu indépendant n'est jamais lu par la CI.
 
 ## Données
 

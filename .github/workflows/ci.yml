@@ -5,9 +5,19 @@ on:
     branches: [main]
   pull_request:
 
+# Un seul run par branche : un nouveau push annule le run précédent encore en cours.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
+  # 1. Qualité du code : rapide, sans téléchargement de données
   tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -17,6 +27,154 @@ jobs:
           cache-dependency-path: requirements-dev.lock
       - run: pip install -r requirements-dev.lock
       - run: pip install -e . --no-deps
-      - run: ruff check .
-      - run: mypy support_agent
-      - run: pytest --cov=support_agent --cov-report=term-missing
+      - name: Style (ruff check)
+        run: ruff check .
+      - name: Types (mypy, code avec l'API et tests)
+        run: mypy support_agent tests
+      - name: Tests et couverture (échec sous 95 %, voir pyproject.toml)
+        run: pytest --cov=support_agent --cov-report=term-missing --cov-report=xml
+      - name: Rapport de couverture
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: couverture
+          path: coverage.xml
+          if-no-files-found: ignore
+
+  # 2. Le vrai modèle : données, entraînement, mesures (résultats dans l'onglet Summary)
+  modele:
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-dev.lock
+      - run: pip install -r requirements-dev.lock
+      - run: pip install -e . --no-deps
+      - name: Cache des téléchargements (le quota Stack Exchange n'est utilisé qu'une fois)
+        id: brutes
+        uses: actions/cache/restore@v4
+        with:
+          path: data/raw
+          key: donnees-brutes-${{ hashFiles('support_agent/datasets/**') }}
+          restore-keys: donnees-brutes-
+      - name: Cache des vecteurs MiniLM et du modèle MiniLM
+        id: vecteurs
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            data/processed
+            ~/.cache/huggingface
+          key: vecteurs-${{ hashFiles('support_agent/datasets/**', 'data/eval/**', 'data/sample/**') }}
+          restore-keys: vecteurs-
+      - name: Construction des données (Tobi-Bueck, Super User, Stack Exchange, CLINC150)
+        run: python -m support_agent.datasets.construire
+      - name: Enregistrement du cache des téléchargements
+        if: steps.brutes.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: data/raw
+          key: donnees-brutes-${{ hashFiles('support_agent/datasets/**') }}
+      - name: Entraînement (TF-IDF + MiniLM, LinearSVC calibré)
+        run: python -m support_agent.train
+      - name: Enregistrement du cache des vecteurs
+        if: steps.vecteurs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            data/processed
+            ~/.cache/huggingface
+          key: vecteurs-${{ hashFiles('support_agent/datasets/**', 'data/eval/**', 'data/sample/**') }}
+      - name: Prototype (critère de T3)
+        run: python -m support_agent.predict "My VPN keeps disconnecting every 10 minutes"
+      - name: Mesure sur la validation (T7)
+        run: python -m support_agent.evaluer validation
+      - name: Bilan des 30 conversations (T6)
+        run: python -m support_agent.bilan_tickets
+      - name: Résultats dans l'onglet Summary (échec si un objectif tenu régresse)
+        shell: bash
+        run: python -m support_agent.rapport_ci --verifier | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Modèle et mesures téléchargeables
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: modele
+          path: |
+            models/support.joblib
+            models/*.json
+            data/processed/resume.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # 3. L'application dans Docker, avec le modèle entraîné au job précédent
+  docker:
+    needs: [tests, modele]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Construction de l'image (cache GitHub Actions)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: agent-support-info:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Démarrage (api + ui)
+        run: docker compose up -d --no-build
+      - name: Attente des contrôles de santé
+        run: |
+          for i in $(seq 1 36); do
+            api=$(docker inspect -f '{{.State.Health.Status}}' agent-support-info-api-1)
+            ui=$(docker inspect -f '{{.State.Health.Status}}' agent-support-info-ui-1 2>/dev/null || echo absent)
+            echo "essai $i : api=$api ui=$ui"
+            if [ "$api" = healthy ] && [ "$ui" = healthy ]; then exit 0; fi
+            sleep 5
+          done
+          echo "api et ui ne sont pas devenus healthy en 3 minutes"
+          exit 1
+      - name: Vérifications sans modèle (critère de T10)
+        run: |
+          set -eu
+          curl -fsS http://localhost:8000/health | tee /dev/stderr | grep -q '"status":"ok"'
+          curl -fsS http://localhost:8501/_stcore/health | grep -q ok
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8501/)" = 200
+          # sans modèle entraîné, /chat répond 503 avec la commande à lancer
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8000/chat \
+                 -H 'Content-Type: application/json' -d '{"message":"My VPN drops"}')
+          test "$code" = 503
+          # le conteneur ne tourne pas en root
+          test "$(docker compose exec -T api id -u)" = 1000
+      - name: Récupération du modèle entraîné
+        uses: actions/download-artifact@v4
+        with:
+          name: modele
+          path: modele-ci
+      - name: L'agent répond dans Docker avec le modèle entraîné
+        run: |
+          set -eu
+          docker compose cp modele-ci/models/support.joblib api:/app/models/support.joblib
+          docker compose restart api
+          for i in $(seq 1 36); do
+            # pendant le redémarrage, l'API ne répond pas encore : message d'erreur masqué
+            curl -fsS http://localhost:8000/health 2>/dev/null | grep -q '"modele_charge":true' && break
+            sleep 5
+          done
+          reponse=$(curl -fsS -X POST http://localhost:8000/chat \
+                    -H 'Content-Type: application/json' \
+                    -d '{"message":"My VPN keeps disconnecting every 10 minutes"}')
+          echo "$reponse" | python3 -c "import json,sys; r=json.load(sys.stdin); print(r['etat'], r['prediction']['categorie'], r['article']['id'])"
+          echo "$reponse" | grep -q '"id":"KB-NET-01"'
+          echo "Docker : l'agent répond avec le modèle entraîné"
+      - name: Journaux des conteneurs (en cas d'échec)
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Arrêt et nettoyage
+        if: always()
+        run: docker compose down -v

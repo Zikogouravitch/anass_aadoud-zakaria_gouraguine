@@ -1,0 +1,119 @@
+"""Tests de T11 : le workflow GitHub Actions et le seuil de couverture.
+
+Critère de fin de T11 : le workflow est vert sur `main`, couverture ≥ 95 %. Ces tests
+vérifient que le workflow contient bien ce qu'il faut ; le run lui-même se voit dans
+l'onglet Actions de GitHub.
+"""
+
+from __future__ import annotations
+
+import tomllib
+from typing import Any
+
+import pytest
+import yaml
+
+from support_agent.config import RACINE
+
+
+@pytest.fixture(scope="module")
+def ci() -> dict[str, Any]:
+    texte = (RACINE / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    donnees: dict[str, Any] = yaml.safe_load(texte)
+    return donnees
+
+
+def _commandes(job: dict[str, Any]) -> str:
+    return "\n".join(str(etape.get("run", "")) for etape in job["steps"])
+
+
+def _actions(job: dict[str, Any]) -> list[str]:
+    return [str(etape["uses"]).split("@")[0] for etape in job["steps"] if "uses" in etape]
+
+
+def test_declencheurs_et_securite(ci: dict[str, Any]) -> None:
+    # PyYAML (YAML 1.1) lit la clé « on » comme le booléen True
+    declencheurs: dict[str, Any] = next(v for k, v in ci.items() if k in ("on", True))
+    assert declencheurs["push"]["branches"] == ["main"] and "pull_request" in declencheurs
+    assert ci["permissions"] == {"contents": "read"}
+    assert ci["concurrency"]["cancel-in-progress"] is True
+
+
+def test_job_tests(ci: dict[str, Any]) -> None:
+    job = ci["jobs"]["tests"]
+    run = _commandes(job)
+    assert job["timeout-minutes"] <= 30
+    assert "pip install -r requirements-dev.lock" in run  # versions exactes
+    assert "ruff check ." in run
+    assert "mypy support_agent tests" in run  # les tests sont typés aussi
+    assert "pytest --cov=support_agent" in run
+    python = next(e for e in job["steps"] if "setup-python" in str(e.get("uses", "")))
+    assert python["with"]["python-version"] == "3.11"
+
+
+def test_seuil_de_couverture() -> None:
+    projet = tomllib.loads((RACINE / "pyproject.toml").read_text(encoding="utf-8"))
+    assert projet["tool"]["coverage"]["report"]["fail_under"] == 95
+
+
+def test_job_docker(ci: dict[str, Any]) -> None:
+    job = ci["jobs"]["docker"]
+    assert job["needs"] == ["tests", "modele"]  # tests verts et modèle entraîné
+    assert "docker/build-push-action" in _actions(job)
+    construction = next(e for e in job["steps"] if "build-push-action" in str(e.get("uses")))
+    assert construction["with"]["tags"] == "agent-support-info:latest"  # nom de compose
+    assert construction["with"]["load"] is True
+    run = _commandes(job)
+    assert "docker compose up -d --no-build" in run
+    for verification in ("/health", '"status":"ok"', "8501/_stcore/health", "id -u)\" = 1000",
+                         "= 503"):
+        assert verification in run, verification
+
+
+def test_journaux_et_nettoyage(ci: dict[str, Any]) -> None:
+    etapes = ci["jobs"]["docker"]["steps"]
+    journaux = next(e for e in etapes if "logs" in str(e.get("run", "")))
+    assert journaux["if"] == "failure()"
+    assert etapes[-1]["if"] == "always()" and "docker compose down -v" in etapes[-1]["run"]
+
+
+def test_noms_des_conteneurs_correspondent_a_compose(ci: dict[str, Any]) -> None:
+    compose = yaml.safe_load((RACINE / "docker-compose.yml").read_text(encoding="utf-8"))
+    run = _commandes(ci["jobs"]["docker"])
+    for service in ("api", "ui"):
+        assert f"{compose['name']}-{service}-1" in run
+
+
+def test_job_modele(ci: dict[str, Any]) -> None:
+    job = ci["jobs"]["modele"]
+    assert job["needs"] == "tests"
+    run = _commandes(job)
+    ordre = ["support_agent.datasets.construire", "support_agent.train",
+             "support_agent.predict", "support_agent.evaluer validation",
+             "support_agent.bilan_tickets", "support_agent.rapport_ci --verifier"]
+    positions = [run.index(commande) for commande in ordre]
+    assert positions == sorted(positions)  # dans cet ordre
+    assert "GITHUB_STEP_SUMMARY" in run  # résultats visibles dans l'onglet Summary
+    assert "independant" not in run  # le jeu indépendant reste réservé à T12
+    rapport = next(e for e in job["steps"] if "rapport_ci" in str(e.get("run", "")))
+    assert rapport["shell"] == "bash"  # pipefail : l'échec passe à travers « tee »
+
+
+def test_caches_enregistres_juste_apres_les_telechargements(ci: dict[str, Any]) -> None:
+    etapes = ci["jobs"]["modele"]["steps"]
+    noms = [str(e.get("uses", "")) + str(e.get("run", "")) for e in etapes]
+    construire = next(i for i, n in enumerate(noms) if "datasets.construire" in n)
+    entrainer = next(i for i, n in enumerate(noms) if "support_agent.train" in n)
+    assert "actions/cache/save" in noms[construire + 1]  # avant l'entraînement
+    assert construire + 1 < entrainer
+    sauvegarde = etapes[construire + 1]
+    assert sauvegarde["with"]["path"] == "data/raw"
+
+
+def test_modele_telechargeable_et_utilise_par_docker(ci: dict[str, Any]) -> None:
+    envoi = next(e for e in ci["jobs"]["modele"]["steps"]
+                 if "upload-artifact" in str(e.get("uses", "")))
+    assert envoi["with"]["name"] == "modele" and "models/support.joblib" in envoi["with"]["path"]
+    run = _commandes(ci["jobs"]["docker"])
+    assert "docker compose cp modele-ci/models/support.joblib" in run
+    assert '"modele_charge":true' in run and "KB-NET-01" in run

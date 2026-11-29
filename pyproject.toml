@@ -34,6 +34,11 @@ include = ["support_agent*"]
 testpaths = ["tests"]
 addopts = "-q"
 
+[tool.coverage.report]
+# Seuil de la fiche (T11) : `pytest --cov=support_agent` échoue sous 95 %, en local
+# comme dans la CI.
+fail_under = 95
+
 [tool.ruff]
 line-length = 100
 target-version = "py311"

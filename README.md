@@ -92,6 +92,34 @@ Onglet **A file of tickets** : un CSV de tickets (colonne `text`, `message` ou `
 
 Parcours d'une conversation : solution citée (essai 1) → article suivant (essai 2) → ticket pré-rempli proposé → créé après confirmation → identifiant affiché et suivi dans l'onglet « Track a ticket ». Un cas critique est escaladé tout de suite ; un message vague reçoit une question de précision ; un hors sujet est refusé poliment.
 
+## Avec Docker
+
+Une seule commande lance l'API (port 8000) et l'interface (port 8501) :
+
+```powershell
+docker compose up --build                        # http://localhost:8501
+docker compose --profile train run --rm train    # 1re fois : données + modèle (~5 min, internet)
+docker compose down                              # arrêt ; les volumes sont gardés
+```
+
+Si le port 8501 ou 8000 est déjà pris sur le PC : `$env:UI_PORT=8511; $env:API_PORT=8010; docker compose up` (PowerShell).
+
+| Élément | Choix |
+| --- | --- |
+| Image | `python:3.11-slim`, dépendances exactes de `requirements.lock` (torch CPU, sans CUDA), MiniLM téléchargé à la construction, utilisateur sans droits root |
+| Services | `api` (uvicorn, contrôle de santé sur `/health`), `ui` (Streamlit, démarre quand l'API est en bonne santé, `API_URL=http://api:8000`), `train` (à la demande) |
+| Volumes | `models` (modèle), `tickets` (conversations, tickets, avis), `donnees-brutes` et `donnees-construites` (téléchargements et jeu d'entraînement) |
+| Réglages | `.env` facultatif (`API_KEY`, `SEUIL_ABSTENTION`…) ; les dossiers du conteneur sont fixés par `docker-compose.yml` |
+
+Sans modèle, l'API démarre quand même : `/health` répond `ok` et `/chat` renvoie 503 avec la commande à lancer. Un modèle déjà entraîné sur le PC peut aussi être copié dans le volume :
+
+```powershell
+docker compose cp models/support.joblib api:/app/models/support.joblib
+docker compose restart api
+```
+
+Hors Docker, les dossiers peuvent être changés par les variables d'environnement `DATA_DIR`, `MODELS_DIR` et `TICKETS_DIR` (par défaut : ceux du projet).
+
 ## Règles d'escalade
 
 | Règle | Déclencheur | Motif du ticket |
@@ -154,5 +182,6 @@ Dernière mesure de départ (`jeu_validation.csv`, 120 messages) : F1 macro **0,
 | `data/eval/` | Jeux d'évaluation écrits à la main : validation (120) et indépendant (126) |
 | `tests/` | Tests pytest |
 | `docs/` | Cadrage (semaine 1) et fiches de suivi |
+| `Dockerfile`, `docker-compose.yml` | Image et services (api, ui, train) |
 
 Les modèles entraînés (`models/*.joblib`), les tickets créés (`tickets/`) et le fichier `.env` ne sont jamais versionnés.

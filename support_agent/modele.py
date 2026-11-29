@@ -22,7 +22,7 @@ from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, TfidfVectorizer
 from sklearn.pipeline import FeatureUnion
 from sklearn.svm import LinearSVC
 
-from support_agent.config import HORS_SUJET, INDETERMINE, MODELS
+from support_agent.config import HORS_SUJET, INDETERMINE, MODELS, remplacer_atomiquement
 from support_agent.data import Article, charger_base
 from support_agent.encodeur import MODELE_MINILM, Encodeur, charger_encodeur
 from support_agent.kb import BaseConnaissances, phrases_article
@@ -300,9 +300,7 @@ class ModeleSupport:
 
     # -- sauvegarde -----------------------------------------------------------------
     def sauver(self, chemin: Path = CHEMIN_MODELE) -> Path:
-        chemin.parent.mkdir(parents=True, exist_ok=True)
-        joblib.dump(self, chemin)
-        return chemin
+        return remplacer_atomiquement(chemin, lambda tmp: joblib.dump(self, tmp))
 
     @staticmethod
     def charger(chemin: Path = CHEMIN_MODELE) -> ModeleSupport:

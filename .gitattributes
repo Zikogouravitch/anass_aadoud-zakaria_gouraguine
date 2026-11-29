@@ -1,0 +1,13 @@
+# Fins de ligne LF pour tous les fichiers texte, quel que soit le réglage de Git sur le
+# PC (core.autocrlf) : plus de faux « modified » sous Windows, scripts lisibles dans Docker.
+* text=auto eol=lf
+
+# Scripts PowerShell : CRLF, la convention de Windows
+*.ps1 text eol=crlf
+
+# Fichiers binaires : jamais convertis
+*.png binary
+*.jpg binary
+*.parquet binary
+*.joblib binary
+*.npy binary

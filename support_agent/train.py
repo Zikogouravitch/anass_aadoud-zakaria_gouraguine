@@ -22,7 +22,7 @@ from sklearn.metrics import accuracy_score, classification_report, f1_score
 from sklearn.model_selection import train_test_split
 
 from support_agent import __version__
-from support_agent.config import MODELS, PROCESSED, get_settings
+from support_agent.config import MODELS, PROCESSED, get_settings, remplacer_atomiquement
 from support_agent.encodeur import Encodeur
 from support_agent.modele import CHEMIN_MODELE, Hyper, ModeleSupport
 
@@ -86,8 +86,9 @@ def entrainer(
     modele.utiliser(enc).entrainer(df, vecteurs)
     modele.sauver(chemin)
     metriques["duree_s"] = round(time.perf_counter() - debut, 1)
-    (chemin.parent / "metrics.json").write_text(
-        json.dumps(metriques, indent=2, ensure_ascii=False), encoding="utf-8")
+    texte = json.dumps(metriques, indent=2, ensure_ascii=False)
+    remplacer_atomiquement(chemin.parent / "metrics.json",
+                           lambda tmp: tmp.write_text(texte, encoding="utf-8"))
     return metriques
 
 

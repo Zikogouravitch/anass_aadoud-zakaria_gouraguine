@@ -1,0 +1,20 @@
+# Ce qui ne doit jamais entrer dans l'image (secrets, environnements, fichiers produits)
+.git
+.github
+.venv
+venv
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
+.env
+data/raw
+data/processed
+models
+tickets
+tests
+docs
+*.md

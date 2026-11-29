@@ -2,15 +2,41 @@
 
 from __future__ import annotations
 
+import os
+from collections.abc import Callable
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+
+def dossier(variable: str, defaut: Path) -> Path:
+    """Dossier lu dans une variable d'environnement (Docker, installation), sinon `defaut`."""
+    valeur = os.environ.get(variable, "").strip()
+    return Path(valeur).expanduser().resolve() if valeur else defaut
+
+
+def remplacer_atomiquement(chemin: Path, ecrire: Callable[[Path], object]) -> Path:
+    """Écrit dans un fichier temporaire du même dossier, puis le renomme sur `chemin`.
+
+    Le fichier n'est jamais lu à moitié écrit (l'API peut le charger pendant ce temps), un
+    échec laisse l'ancien intact, et seul le droit d'écrire dans le DOSSIER est nécessaire :
+    on remplace même un fichier copié par root dans un volume Docker.
+    """
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    temporaire = chemin.with_name(f".{chemin.name}.tmp")
+    try:
+        ecrire(temporaire)
+        os.replace(temporaire, chemin)
+    finally:
+        temporaire.unlink(missing_ok=True)
+    return chemin
+
+
 RACINE = Path(__file__).resolve().parent.parent
-DATA = RACINE / "data"
+DATA = dossier("DATA_DIR", RACINE / "data")  # sample/, eval/, raw/, processed/
 SAMPLE = DATA / "sample"
-MODELS = RACINE / "models"
-TICKETS = RACINE / "tickets"
+MODELS = dossier("MODELS_DIR", RACINE / "models")  # support.joblib et mesures
+TICKETS = dossier("TICKETS_DIR", RACINE / "tickets")  # conversations, tickets, avis
 
 CATEGORIES: tuple[str, ...] = (
     "compte_acces",

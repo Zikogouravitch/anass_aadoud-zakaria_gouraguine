@@ -1,0 +1,83 @@
+# Agent_support_info avec Docker
+#
+#   docker compose up --build                 # API sur :8000, interface sur :8501
+#   docker compose --profile train run --rm train
+#                                             # 1re fois : construit les données et entraîne
+#                                             # le modèle dans le volume « models » (~5 min)
+#   docker compose down                       # arrête (les volumes sont gardés)
+#   UI_PORT=8511 API_PORT=8010 docker compose up   # si 8501 ou 8000 sont déjà pris
+#
+# Sans modèle entraîné, l'API démarre quand même : /health répond « ok » et /chat
+# renvoie 503 avec la commande à lancer.
+
+name: agent-support-info
+
+x-image: &image
+  build: .
+  image: agent-support-info:latest
+  env_file:
+    - path: .env
+      required: false
+
+services:
+  api:
+    <<: *image
+    command: ["python", "-m", "uvicorn", "support_agent.api.main:app",
+              "--host", "0.0.0.0", "--port", "8000"]
+    environment: &chemins  # chemins du conteneur : jamais ceux d'un .env de PC
+      DATA_DIR: /app/data
+      MODELS_DIR: /app/models
+      TICKETS_DIR: /app/tickets
+    ports:
+      - "${API_PORT:-8000}:8000"  # port du PC réglable : API_PORT=8010 docker compose up
+    volumes:
+      - models:/app/models
+      - tickets:/app/tickets
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+
+  ui:
+    <<: *image
+    command: ["python", "-m", "streamlit", "run", "support_agent/ui/app.py",
+              "--server.port", "8501", "--server.address", "0.0.0.0",
+              "--server.headless", "true", "--browser.gatherUsageStats", "false"]
+    environment:
+      API_URL: http://api:8000  # nom du service : réseau interne de compose
+    ports:
+      - "${UI_PORT:-8501}:8501"  # si 8501 est déjà pris : UI_PORT=8511
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+
+  train:
+    <<: *image
+    profiles: ["train"]  # lancé seulement à la demande
+    command: ["sh", "-c",
+              "python -m support_agent.datasets.construire && python -m support_agent.train"]
+    environment:
+      <<: *chemins
+      HF_HUB_OFFLINE: "0"  # les jeux de données sont téléchargés
+    volumes:
+      - models:/app/models
+      - donnees-brutes:/app/data/raw
+      - donnees-construites:/app/data/processed
+
+volumes:
+  models:
+  tickets:
+  donnees-brutes:
+  donnees-construites:

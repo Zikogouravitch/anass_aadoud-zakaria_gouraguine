@@ -4,3 +4,4 @@ pytest-cov>=5.0
 ruff>=0.6
 mypy>=1.10
 pandas-stubs
+pyyaml>=6  # lecture de docker-compose.yml dans les tests

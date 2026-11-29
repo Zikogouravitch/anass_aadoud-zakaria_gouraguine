@@ -1,0 +1,169 @@
+"""Tests de T10 : fichiers Docker, dossiers configurables, dépendances déclarées.
+
+Le lancement réel (`docker compose up`, `/health`, port 8501) est vérifié à la main et,
+à partir de T11, par la CI.
+"""
+
+from __future__ import annotations
+
+import importlib
+import re
+import tomllib
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from support_agent import config
+
+RACINE = config.RACINE
+
+
+def _lire(nom: str) -> str:
+    return (RACINE / nom).read_text(encoding="utf-8")
+
+
+@pytest.fixture(scope="module")
+def compose() -> dict[str, Any]:
+    donnees: dict[str, Any] = yaml.safe_load(_lire("docker-compose.yml"))
+    return donnees
+
+
+# --- dossiers configurables --------------------------------------------------------
+
+
+def test_dossier_par_defaut_et_variable(monkeypatch: pytest.MonkeyPatch,
+                                        tmp_path: Path) -> None:
+    monkeypatch.delenv("X_TEST_DIR", raising=False)
+    assert config.dossier("X_TEST_DIR", tmp_path / "defaut") == tmp_path / "defaut"
+    monkeypatch.setenv("X_TEST_DIR", "   ")  # vide : défaut
+    assert config.dossier("X_TEST_DIR", tmp_path / "defaut") == tmp_path / "defaut"
+    monkeypatch.setenv("X_TEST_DIR", str(tmp_path / "ailleurs"))
+    assert config.dossier("X_TEST_DIR", tmp_path / "defaut") == (tmp_path / "ailleurs").resolve()
+
+
+def test_config_suit_les_variables(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    for nom in ("DATA_DIR", "MODELS_DIR", "TICKETS_DIR"):
+        monkeypatch.setenv(nom, str(tmp_path / nom.lower()))
+    try:
+        c = importlib.reload(config)
+        assert (tmp_path / "data_dir").resolve() == c.DATA
+        assert c.SAMPLE == c.DATA / "sample" and c.EVAL == c.DATA / "eval"
+        assert (tmp_path / "models_dir").resolve() == c.MODELS
+        assert (tmp_path / "tickets_dir").resolve() == c.TICKETS
+    finally:
+        for nom in ("DATA_DIR", "MODELS_DIR", "TICKETS_DIR"):
+            monkeypatch.delenv(nom)
+        importlib.reload(config)
+    assert config.MODELS == RACINE / "models"  # sans variable : dossiers du projet
+
+
+# --- Dockerfile ----------------------------------------------------------------------
+
+
+def test_dockerfile() -> None:
+    d = _lire("Dockerfile")
+    assert re.search(r"^FROM python:3\.11-slim", d, re.M)
+    assert "pip install -r requirements.lock" in d  # versions exactes, torch CPU
+    assert "SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2'" in d
+    assert "HF_HUB_OFFLINE=1" in d  # démarrage sans internet
+    assert re.search(r"^USER agent$", d, re.M)  # pas de root
+    assert not re.search(r"^COPY \. ", d, re.M)  # copie ciblée : jamais .env ni .venv
+    for source in re.findall(r"^COPY (\S+) ", d, re.M):
+        assert (RACINE / source).exists(), f"COPY {source} : introuvable"
+
+
+def test_dockerignore() -> None:
+    lignes = set(_lire(".dockerignore").split())
+    assert {".env", ".venv", ".git", "data/raw", "data/processed", "models", "tickets"} <= lignes
+
+
+def test_lock_sans_cuda() -> None:
+    lock = _lire("requirements.lock")
+    assert re.search(r"^torch==\S+\+cpu", lock, re.M)
+    assert "nvidia-" not in lock
+
+
+# --- docker-compose.yml ----------------------------------------------------------------
+
+
+def test_services_et_ports(compose: dict[str, Any]) -> None:
+    s = compose["services"]
+    assert set(s) == {"api", "ui", "train"}
+    assert s["api"]["ports"] == ["${API_PORT:-8000}:8000"]  # 8000 par défaut, réglable
+    assert s["ui"]["ports"] == ["${UI_PORT:-8501}:8501"]
+    assert s["ui"]["environment"]["API_URL"] == "http://api:8000"
+    assert s["ui"]["depends_on"]["api"]["condition"] == "service_healthy"
+    for nom in ("api", "ui"):
+        assert s[nom]["healthcheck"]["test"][0] == "CMD"
+        assert s[nom]["restart"] == "unless-stopped"
+    assert "/health" in " ".join(s["api"]["healthcheck"]["test"])
+    assert "_stcore/health" in " ".join(s["ui"]["healthcheck"]["test"])
+
+
+def test_volumes_et_chemins(compose: dict[str, Any]) -> None:
+    s = compose["services"]
+    assert {"models:/app/models", "tickets:/app/tickets"} <= set(s["api"]["volumes"])
+    assert "models:/app/models" in s["train"]["volumes"]
+    assert set(compose["volumes"]) == {"models", "tickets", "donnees-brutes",
+                                       "donnees-construites"}
+    for nom in ("api", "train"):  # les chemins d'un .env de PC ne passent pas
+        env = s[nom]["environment"]
+        assert env["MODELS_DIR"] == "/app/models" and env["TICKETS_DIR"] == "/app/tickets"
+
+
+def test_entrainement_a_la_demande(compose: dict[str, Any]) -> None:
+    train = compose["services"]["train"]
+    assert train["profiles"] == ["train"]
+    assert "support_agent.datasets.construire" in train["command"][-1]
+    assert "support_agent.train" in train["command"][-1]
+
+
+def test_env_facultatif(compose: dict[str, Any]) -> None:
+    for nom in ("api", "ui", "train"):
+        assert compose["services"][nom]["env_file"] == [{"path": ".env", "required": False}]
+
+
+# --- dépendances et fins de ligne ---------------------------------------------------------
+
+
+def _noms(lignes: list[str]) -> set[str]:
+    return {re.split(r"[<>=\[ ]", ligne.strip())[0].lower() for ligne in lignes
+            if ligne.strip() and not ligne.strip().startswith(("#", "-"))}
+
+
+def test_pyproject_declare_les_dependances() -> None:
+    projet = tomllib.loads(_lire("pyproject.toml"))["project"]
+    attendues = _noms(_lire("requirements.txt").splitlines())
+    assert _noms(projet["dependencies"]) == attendues
+
+
+def test_gitattributes() -> None:
+    g = _lire(".gitattributes")
+    assert "* text=auto eol=lf" in g and "*.joblib binary" in g
+
+
+# --- enregistrement atomique (modèle et mesures) -------------------------------------
+
+
+def test_remplacer_atomiquement(tmp_path: Path) -> None:
+    cible = tmp_path / "models" / "m.bin"
+    config.remplacer_atomiquement(cible, lambda tmp: tmp.write_text("v1", encoding="utf-8"))
+    config.remplacer_atomiquement(cible, lambda tmp: tmp.write_text("v2", encoding="utf-8"))
+    assert cible.read_text(encoding="utf-8") == "v2"
+    assert [p.name for p in cible.parent.iterdir()] == ["m.bin"]  # aucun fichier temporaire
+
+
+def test_echec_garde_l_ancien_fichier(tmp_path: Path) -> None:
+    cible = tmp_path / "m.bin"
+    cible.write_text("ancien", encoding="utf-8")
+
+    def ecriture_ratee(tmp: Path) -> None:
+        tmp.write_text("à moitié", encoding="utf-8")
+        raise OSError("disque plein")
+
+    with pytest.raises(OSError, match="disque plein"):
+        config.remplacer_atomiquement(cible, ecriture_ratee)
+    assert cible.read_text(encoding="utf-8") == "ancien"
+    assert [p.name for p in tmp_path.iterdir()] == ["m.bin"]

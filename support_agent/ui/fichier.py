@@ -1,4 +1,5 @@
-"""Onglet « A file of tickets » : un CSV de tickets classé et trié, cas critiques en tête."""
+"""Onglet « A file of tickets » : un CSV de tickets classé et trié, cas critiques en tête,
+avec deux graphiques (par catégorie, par priorité) dans le style de l'onglet Statistics."""
 
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ import streamlit as st
 
 from support_agent.assistant_fichier import en_csv
 from support_agent.ui.client import ClientAPI, ErreurAPI
+from support_agent.ui.statistiques import barres
 
 ICONES_PRIORITE = {"high": "🔴 high", "medium": "🟠 medium", "low": "🟢 low"}
 COLONNES = {"ligne": "Line", "critique": "Critical", "priorite": "Priority",
@@ -33,6 +35,13 @@ def afficher(resultat: dict[str, Any], nom: str) -> None:
     c4.metric("Off-topic", r["hors_sujet"])
     if r["critiques"]:
         st.error(f"{r['critiques']} critical ticket(s) at the top of the list: handle them first.")
+    gauche, droite = st.columns(2)
+    for colonne, compteurs, titre, classer in (
+            (gauche, r["par_categorie"], "Tickets in this file by category", True),
+            (droite, r["par_priorite"], "Tickets in this file by priority", False)):
+        graphique = barres(compteurs, titre, classer=classer)  # priorité : high → low
+        if graphique is not None:
+            colonne.altair_chart(graphique, width="stretch")
     st.dataframe(tableau(resultat["lignes"]), hide_index=True, width="stretch")
     st.caption("Sorted: critical first, then priority high → low, off-topic last. "
                "Per category: " + ", ".join(f"{k} {v}" for k, v in r["par_categorie"].items()))

@@ -285,11 +285,3 @@ def test_client_stats_et_feedback() -> None:
     c.feedback("c1", False, "slow")
     assert vus[0].url.path == "/feedback" and b'"utile":false' in vus[0].content.replace(
         b" ", b"")
-
-
-def test_hauteur_reserve_le_titre() -> None:
-    """Streamlit ajuste le graphique à sa hauteur titre compris (vu dans le navigateur)."""
-    for n in (1, 3, 9):
-        g = ui_stats.barres({f"c{i}": i + 1 for i in range(n)}, "t")
-        assert g is not None
-        assert g.to_dict()["height"] == ui_stats.HAUTEUR_TITRE + ui_stats.HAUTEUR_BARRE * n

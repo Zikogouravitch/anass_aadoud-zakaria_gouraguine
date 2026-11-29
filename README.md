@@ -88,7 +88,7 @@ Onglet **Statistics** : conversations, taux de résolution par l'agent, tickets 
 
 Les conversations, tickets et avis sont gardés dans `tickets/` (JSON Lines, hors Git) et relus au démarrage : un redémarrage de l'API ne perd rien.
 
-Onglet **A file of tickets** : un CSV de tickets (colonne `text`, `message` ou `description`) est classé, puis trié pour les techniciens (critiques en tête), avec export du résultat.
+Onglet **A file of tickets** : un CSV de tickets (colonne `text`, `message` ou `description`) est classé, puis trié pour les techniciens (critiques en tête), avec export du résultat, et deux graphiques : tickets du fichier par catégorie (« Off-topic » et « Undetermined » toujours en bas) et par priorité.
 
 Parcours d'une conversation : solution citée (essai 1) → article suivant (essai 2) → ticket pré-rempli proposé → créé après confirmation → identifiant affiché et suivi dans l'onglet « Track a ticket ». Un cas critique est escaladé tout de suite ; un message vague reçoit une question de précision ; un hors sujet est refusé poliment.
 

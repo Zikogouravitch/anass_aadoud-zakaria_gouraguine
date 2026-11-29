@@ -19,11 +19,10 @@ import streamlit as st
 from support_agent.ui.client import ClientAPI, ErreurAPI
 
 COULEUR = {"light": "#2a78d6", "dark": "#3987e5"}  # validée (contraste, clarté) dans les 2 modes
-HAUTEUR_TITRE = 50  # px réservés au titre et aux marges
-HAUTEUR_BARRE = 36  # px par barre
 LIBELLES = {"compte_acces": "Accounts & access", "facturation": "Billing",
             "logiciel": "Software", "materiel": "Hardware", "panne_service": "Outage",
             "reseau": "Network", "securite": "Security", "INDETERMINE": "Undetermined",
+            "hors_sujet": "Off-topic",
             "high": "High", "medium": "Medium", "low": "Low"}
 
 
@@ -38,15 +37,26 @@ def _pourcent(x: float | None) -> str:
     return "—" if x is None else f"{x:.0%}"
 
 
+EN_BAS = ("INDETERMINE", "hors_sujet")  # pas des catégories IT : toujours en dernier
+HAUTEUR_TITRE = 50  # px réservés au titre et aux marges
+HAUTEUR_BARRE = 36  # px par barre
+
+
 def barres(compteurs: dict[str, int], titre: str, classer: bool = True) -> alt.Chart | None:
-    """Barres horizontales d'une seule série ; None s'il n'y a rien à montrer."""
+    """Barres horizontales d'une seule série ; None s'il n'y a rien à montrer.
+
+    Avec `classer`, la plus grande catégorie est en haut, mais « Undetermined » et
+    « Off-topic » restent en bas quelle que soit leur taille.
+    """
     donnees = pd.DataFrame({"cle": list(compteurs), "n": list(compteurs.values())})
     donnees = donnees[donnees["n"] > 0]
     if donnees.empty:
         return None
     donnees["libelle"] = donnees["cle"].map(LIBELLES).fillna(donnees["cle"])
-    ordre = (donnees.sort_values("n", ascending=False)["libelle"].tolist() if classer
-             else donnees["libelle"].tolist())
+    if classer:
+        donnees = donnees.assign(bas=donnees["cle"].isin(EN_BAS)).sort_values(
+            ["bas", "n"], ascending=[True, False], kind="stable")
+    ordre = donnees["libelle"].tolist()
     base = alt.Chart(donnees, title=titre).encode(
         y=alt.Y("libelle:N", sort=ordre, title=None, axis=alt.Axis(ticks=False, domain=False)),
         # 15 % de marge à droite : le chiffre de la plus grande barre n'est pas coupé

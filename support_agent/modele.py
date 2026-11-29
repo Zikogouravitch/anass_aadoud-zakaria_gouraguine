@@ -22,6 +22,7 @@ from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, TfidfVectorizer
 from sklearn.pipeline import FeatureUnion
 from sklearn.svm import LinearSVC
 
+from support_agent import config
 from support_agent.config import HORS_SUJET, INDETERMINE, MODELS, remplacer_atomiquement
 from support_agent.data import Article, charger_base
 from support_agent.encodeur import MODELE_MINILM, Encodeur, charger_encodeur
@@ -306,7 +307,7 @@ class ModeleSupport:
     def charger(chemin: Path = CHEMIN_MODELE) -> ModeleSupport:
         if not chemin.exists():
             raise FileNotFoundError(
-                f"{chemin} absent : lancer d'abord `python -m support_agent.train`"
+                f"{chemin} absent : lancer d'abord `{config.COMMANDE_ENTRAINEMENT}`"
             )
         modele = joblib.load(chemin)
         if not isinstance(modele, ModeleSupport):

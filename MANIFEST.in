@@ -1,0 +1,6 @@
+# Contenu du .tar.gz (sources) en plus du code : de quoi reconstruire le .whl à l'identique.
+include README.md requirements.txt requirements.lock setup.py
+recursive-include data/sample *.csv
+recursive-include data/eval *.csv *.json
+include .streamlit/config.toml
+global-exclude *.py[cod] __pycache__

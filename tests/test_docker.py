@@ -46,6 +46,8 @@ def test_dossier_par_defaut_et_variable(monkeypatch: pytest.MonkeyPatch,
 def test_config_suit_les_variables(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     for nom in ("DATA_DIR", "MODELS_DIR", "TICKETS_DIR"):
         monkeypatch.setenv(nom, str(tmp_path / nom.lower()))
+    for sous in ("sample", "eval"):  # comme dans l'image Docker : fichiers copiés dans DATA_DIR
+        (tmp_path / "data_dir" / sous).mkdir(parents=True)
     try:
         c = importlib.reload(config)
         assert (tmp_path / "data_dir").resolve() == c.DATA

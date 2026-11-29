@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from support_agent import __version__
 from support_agent.config import HORS_SUJET, INDETERMINE
 from support_agent.conversation import (
     Action,
@@ -238,7 +239,7 @@ def test_erreurs_de_requete(client: TestClient) -> None:
 
 def test_health_et_predict(client: TestClient) -> None:
     assert client.get("/health").json() == {"status": "ok", "modele_charge": True,
-                                            "version": "0.1.0"}
+                                            "version": __version__}
     r = client.post("/predict", json={"text": "My VPN keeps disconnecting"})
     assert r.status_code == 200 and r.json()["articles"][0]["id"] == "KB-NET-01"
     assert client.post("/predict", json={"text": "  "}).status_code == 422

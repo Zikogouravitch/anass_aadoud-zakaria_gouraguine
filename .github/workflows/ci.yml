@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ["v*"]  # un tag v0.14.0, v1.0.0… publie une Release (T16)
   pull_request:
 
 # Un seul run par branche : un nouveau push annule le run précédent encore en cours.
@@ -196,3 +197,105 @@ jobs:
       - name: Arrêt et nettoyage
         if: always()
         run: docker compose down -v
+
+  # 4. Paquets .whl et .tar.gz (T16) : construits, installés AVEC leurs dépendances dans un
+  #    environnement vide, puis lancés hors du dossier du projet avec le modèle entraîné
+  paquet:
+    needs: [tests, modele]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Construction (python -m build)
+        run: |
+          python -m pip install --quiet "build>=1.2"
+          python -m build --outdir dist .
+          ls -l dist
+      - name: Installation du .whl dans un environnement vide
+        run: |
+          python -m venv "$RUNNER_TEMP/env"
+          "$RUNNER_TEMP/env/bin/pip" install --quiet \
+            --extra-index-url https://download.pytorch.org/whl/cpu dist/*.whl
+          echo "$RUNNER_TEMP/env/bin" >> "$GITHUB_PATH"
+      - name: Récupération du modèle entraîné
+        uses: actions/download-artifact@v4
+        with:
+          name: modele
+          path: modele-ci
+      - name: Les commandes installées marchent hors du projet
+        env:
+          SUPPORT_AGENT_HOME: ${{ runner.temp }}/accueil
+        run: |
+          set -eu
+          mkdir -p "$SUPPORT_AGENT_HOME/models" "$RUNNER_TEMP/ailleurs"
+          cp modele-ci/models/support.joblib "$SUPPORT_AGENT_HOME/models/"
+          cd "$RUNNER_TEMP/ailleurs"
+          python -c "import support_agent, sys; sys.exit('code du dépôt utilisé' if 'site-packages' not in support_agent.__file__ else 0)"
+          support-agent-api --version
+          MDP=$(python3 -c "import secrets; print(secrets.token_urlsafe(18))")
+          echo "::add-mask::$MDP"
+          printf '%s\n' "$MDP" | support-agent-comptes ajouter ci-paquet --role employe --mot-de-passe-stdin
+          support-agent-api --port 8000 > api.log 2>&1 &
+          support-agent-ui --port 8501 --headless > ui.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS http://localhost:8000/health 2>/dev/null | grep -q '"modele_charge":true' && break
+            sleep 3
+          done
+          curl -fsS http://localhost:8000/health | tee /dev/stderr | grep -q '"modele_charge":true'
+          curl -fsS http://localhost:8501/_stcore/health | grep -q ok
+          jeton=$(curl -fsS -X POST http://localhost:8000/login -H 'Content-Type: application/json' \
+                  -d "{\"nom\":\"ci-paquet\",\"mot_de_passe\":\"$MDP\"}" \
+                  | python3 -c "import json,sys; print(json.load(sys.stdin)['access_token'])")
+          curl -fsS -X POST http://localhost:8000/chat -H "Authorization: Bearer $jeton" \
+               -H 'Content-Type: application/json' \
+               -d '{"message":"My VPN keeps disconnecting every 10 minutes"}' | grep -q '"id":"KB-NET-01"'
+          echo "Paquet installé : API, interface et base de connaissances OK (hors du projet)"
+          {
+            echo "## Paquets (T16)"
+            echo
+            echo "| Fichier | Taille |"
+            echo "| --- | --- |"
+            for f in "$GITHUB_WORKSPACE"/dist/*; do echo "| \`$(basename "$f")\` | $(du -h "$f" | cut -f1) |"; done
+            echo
+            echo "Installé dans un environnement vide, lancé hors du projet : \`/health\` OK, \`/chat\` répond avec KB-NET-01."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Journaux (en cas d'échec)
+        if: failure()
+        run: cat "$RUNNER_TEMP"/ailleurs/*.log || true
+      - name: Paquets téléchargeables
+        uses: actions/upload-artifact@v4
+        with:
+          name: paquets
+          path: dist/
+
+  # 5. Release GitHub : seulement pour un tag v*, quand tout le reste est vert
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [paquet, docker]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write  # seul job qui écrit dans le dépôt (création de la Release)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: paquets
+          path: dist
+      - name: Le tag correspond à la version du paquet
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' support_agent/__init__.py)
+          test "$GITHUB_REF_NAME" = "v$version" || {
+            echo "::error::tag $GITHUB_REF_NAME, mais support_agent/__init__.py dit $version"; exit 1; }
+          ls dist/support_agent-"$version"-py3-none-any.whl dist/support_agent-"$version".tar.gz
+      - name: Publication de la Release (.whl et .tar.gz)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          option=""
+          case "$GITHUB_REF_NAME" in v0.*) option="--prerelease";; esac
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+            --title "Agent_support_info $GITHUB_REF_NAME" --generate-notes --verify-tag $option

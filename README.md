@@ -44,13 +44,15 @@ mypy support_agent    # types
 
 ### Intégration continue (`.github/workflows/ci.yml`)
 
-À chaque push sur `main` et à chaque pull request, trois jobs :
+À chaque push sur `main` et à chaque pull request, quatre jobs ; un 5e publie la Release quand on pousse un tag `v*` :
 
 | Job | Étapes |
 | --- | --- |
 | `tests` | installation depuis `requirements-dev.lock` (Python 3.11) → `ruff check .` → `mypy support_agent tests` (code avec l'API, et tests) → pytest avec couverture ≥ 95 % → rapport `coverage.xml` téléchargeable |
 | `modele` (si `tests` passe) | construction des données → **entraînement du vrai modèle** → prototype `predict` → mesure sur la validation → bilan des 30 conversations → **tableau des résultats dans l'onglet Summary du run** ; échoue si un objectif tenu régresse (F1 ≥ 0,85, top-1 ≥ 75 %, top-3 ≥ 90 %, ≤ 1 critique manqué, 10 tickets attendus) ; modèle téléchargeable (artifact `modele`) |
 | `docker` (si `tests` et `modele` passent) | construction de l'image → `docker compose up` → `api` et `ui` healthy → `/health` = `ok`, interface sur 8501, `/chat` = 503 sans modèle, utilisateur non root → modèle du job `modele` copié dans le volume → `/chat` répond `KB-NET-01` → journaux en cas d'échec → `docker compose down -v` |
+| `paquet` (si `tests` et `modele` passent) | `python -m build` → `.whl` installé avec ses dépendances dans un environnement **vide** → depuis un autre dossier : compte créé, `support-agent-api` et `support-agent-ui` lancés, `/chat` répond `KB-NET-01` → tailles dans Summary → paquets téléchargeables (artifact `paquets`) |
+| `release` (tag `v*` seulement, si `paquet` et `docker` passent) | vérifie que le tag = la version (`support_agent/__init__.py`) → crée la Release GitHub avec le `.whl` et le `.tar.gz` (`v0.*` : pré-version) ; seul job avec le droit d'écrire |
 
 Les téléchargements et les vecteurs MiniLM sont gardés en cache entre les runs : seul le 1er run télécharge les données. Le jeu indépendant n'est jamais lu par la CI.
 
@@ -148,6 +150,36 @@ Interface de type SaaS : navigation dans une barre latérale, en-têtes de page,
 | ![](docs/design/avant/04_chat_ticket_cree.png) | ![](docs/design/apres_clair/05_chat_ticket_cree.png) | ![](docs/design/apres_sombre/05_chat_ticket_cree.png) |
 | ![](docs/design/avant/06_fichier_tickets.png) | ![](docs/design/apres_clair/07_fichier_tickets.png) | ![](docs/design/apres_sombre/07_fichier_tickets.png) |
 
+## Installer le paquet (.whl), sans Docker ni sources
+
+Le `.whl` et le `.tar.gz` sont joints à chaque Release GitHub (onglet **Releases** du dépôt). On peut aussi les construire : `python -m build` (fichiers dans `dist/`).
+
+```powershell
+python -m venv agent ; .\agent\Scripts\activate          # Python 3.11 ou plus
+pip install support_agent-0.14.0-py3-none-any.whl --extra-index-url https://download.pytorch.org/whl/cpu
+support-agent-comptes demo        # comptes de démo (mots de passe affichés une fois)
+support-agent-train               # 1re fois : données + modèle (~5 min, internet)
+support-agent-api                 # API : http://127.0.0.1:8000/docs
+support-agent-ui                  # interface : http://localhost:8501 (autre terminal)
+```
+
+| Commande | Rôle |
+| --- | --- |
+| `support-agent-api [--host] [--port]` | API FastAPI |
+| `support-agent-ui [--port] [--api-url] [--headless]` | Interface, avec le thème du projet |
+| `support-agent-train [--hors-sujet N] [--rapide]` | Données puis entraînement |
+| `support-agent-comptes ajouter` · `lister` · `supprimer` · `demo` | Comptes (T15) |
+
+- Le paquet contient le code, la base de connaissances, les jeux d'évaluation et le thème. Il ne contient **ni le modèle** (14 Mo, produit par `support-agent-train`) **ni les tests**.
+- Ce qui s'écrit (modèle, données téléchargées, tickets, comptes, `.env`) va dans `~/.support_agent` (Windows : `C:\Users\<nom>\.support_agent`), ou dans le dossier `SUPPORT_AGENT_HOME`.
+- Depuis les sources (dépôt, Docker), rien ne change : tout reste dans le dossier du projet.
+- La version vient de `support_agent/__init__.py` (`0.14.0`) ; une Release se publie en poussant le tag correspondant :
+
+```powershell
+git tag v0.14.0
+git push origin v0.14.0           # la CI teste tout, puis publie la Release
+```
+
 ## Avec Docker
 
 Une seule commande lance l'API (port 8000) et l'interface (port 8501) :
@@ -242,5 +274,6 @@ Dernière mesure de départ (`jeu_validation.csv`, 120 messages) : F1 macro **0,
 | `tests/` | Tests pytest |
 | `docs/` | Cadrage (semaine 1), fiches de suivi, résultats des parties, captures du design (`docs/design/`) |
 | `Dockerfile`, `docker-compose.yml` | Image et services (api, ui, train) |
+| `setup.py`, `MANIFEST.in`, `support_agent/cli.py` | Paquets `.whl` / `.tar.gz` et commandes `support-agent-*` |
 
 Les modèles entraînés (`models/*.joblib`), les tickets créés (`tickets/`) et le fichier `.env` ne sont jamais versionnés.

@@ -132,3 +132,54 @@ def test_compte_de_la_ci_respecte_les_regles(ci: dict[str, Any]) -> None:
     nom = re.search(r"comptes ajouter (\S+) --role", run)
     assert nom is not None and comptes._NOM.match(nom.group(1)), nom
     assert f'\\"nom\\":\\"{nom.group(1)}\\"' in run  # même nom à la connexion
+
+
+# --- T16 : paquets et Release --------------------------------------------------------------
+
+
+def test_job_paquet(ci: dict[str, Any]) -> None:
+    job = ci["jobs"]["paquet"]
+    assert job["needs"] == ["tests", "modele"]  # tests verts, modèle entraîné disponible
+    run = _commandes(job)
+    ordre = ["python -m build --outdir dist", "python -m venv", "dist/*.whl",
+             "support-agent-comptes ajouter", "support-agent-api --port 8000",
+             "support-agent-ui --port 8501", '"id":"KB-NET-01"', "GITHUB_STEP_SUMMARY"]
+    positions = [run.index(x) for x in ordre]
+    assert positions == sorted(positions)  # construit, installé à neuf, lancé, vérifié
+    assert "download.pytorch.org/whl/cpu" in run  # torch CPU : comme requirements.txt
+    assert 'cd "$RUNNER_TEMP/ailleurs"' in run and "site-packages" in run  # hors du projet
+    assert "pip install -e" not in run  # surtout pas le code du dépôt
+    envoi = next(e for e in job["steps"] if "upload-artifact" in str(e.get("uses", "")))
+    assert envoi["with"] == {"name": "paquets", "path": "dist/"}
+
+
+def test_release_seulement_sur_un_tag(ci: dict[str, Any]) -> None:
+    declencheurs: dict[str, Any] = next(v for k, v in ci.items() if k in ("on", True))
+    assert declencheurs["push"]["tags"] == ["v*"]
+    job = ci["jobs"]["release"]
+    assert job["if"] == "startsWith(github.ref, 'refs/tags/v')"
+    assert job["needs"] == ["paquet", "docker"]  # tout le reste doit être vert
+    assert job["permissions"] == {"contents": "write"}  # seul job qui écrit
+    assert ci["permissions"] == {"contents": "read"}
+    for nom, autre in ci["jobs"].items():
+        if nom != "release":
+            assert "permissions" not in autre, nom
+    run = _commandes(job)
+    assert run.index('test "$GITHUB_REF_NAME" = "v$version"') < run.index("gh release create")
+    assert "--verify-tag" in run and "dist/*" in run and "--prerelease" in run
+
+
+def test_extraction_de_la_version_comme_dans_la_release(ci: dict[str, Any]) -> None:
+    """La commande sed de la Release doit lire la même version que le paquet."""
+    import re
+
+    from support_agent import __version__
+
+    run = _commandes(ci["jobs"]["release"])
+    motif = re.search(r"sed -n 's/(.*)/\\1/p'", run)
+    assert motif is not None
+    regex = motif.group(1).replace("\\(", "(").replace("\\)", ")")  # sed -> Python
+    lignes = (RACINE / "support_agent" / "__init__.py").read_text(encoding="utf-8").splitlines()
+    ligne = next(x for x in lignes if x.startswith("__version__"))
+    trouve = re.match(regex, ligne)
+    assert trouve is not None and trouve.group(1) == __version__

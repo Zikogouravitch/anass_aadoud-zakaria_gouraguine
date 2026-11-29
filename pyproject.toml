@@ -4,7 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "support-agent"
-version = "0.1.0"
+dynamic = ["version"]  # lue dans support_agent/__init__.py
+readme = "README.md"
 description = "Agent_support_info : agent de support informatique de premier niveau"
 requires-python = ">=3.11"
 authors = [{ name = "Aadoud Anass" }, { name = "Gouraguine Zakaria" }]
@@ -28,8 +29,28 @@ dependencies = [
     "streamlit>=1.50",
 ]
 
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Framework :: FastAPI",
+    "Operating System :: OS Independent",
+    "Private :: Do Not Upload",
+]
+
+[project.scripts]
+# Commandes installées avec le paquet (support_agent/cli.py)
+support-agent-api = "support_agent.cli:api"
+support-agent-ui = "support_agent.cli:ui"
+support-agent-train = "support_agent.cli:train"
+support-agent-comptes = "support_agent.cli:comptes"
+
+[tool.setuptools.dynamic]
+version = { attr = "support_agent.__version__" }
+
 [tool.setuptools.packages.find]
 include = ["support_agent*"]
+# La base de connaissances, les jeux d'évaluation et le thème sont ajoutés au paquet par
+# setup.py au moment de la construction (support_agent/donnees/).
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

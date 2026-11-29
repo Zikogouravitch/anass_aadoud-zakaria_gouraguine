@@ -5,3 +5,5 @@ ruff>=0.6
 mypy>=1.10
 pandas-stubs
 pyyaml>=6  # lecture de docker-compose.yml dans les tests
+build>=1.2  # construction du .whl et du .tar.gz (T16)
+setuptools>=68  # backend de construction, aussi sans isolation (test du paquet)

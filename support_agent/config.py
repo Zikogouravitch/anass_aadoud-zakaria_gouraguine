@@ -32,11 +32,36 @@ def remplacer_atomiquement(chemin: Path, ecrire: Callable[[Path], object]) -> Pa
     return chemin
 
 
-RACINE = Path(__file__).resolve().parent.parent
-DATA = dossier("DATA_DIR", RACINE / "data")  # sample/, eval/, raw/, processed/
-SAMPLE = DATA / "sample"
-MODELS = dossier("MODELS_DIR", RACINE / "models")  # support.joblib et mesures
-TICKETS = dossier("TICKETS_DIR", RACINE / "tickets")  # conversations, tickets, avis
+PAQUET = Path(__file__).resolve().parent
+RACINE = PAQUET.parent
+# Deux façons de lancer l'application :
+# - depuis les sources (dépôt Git, Docker) : tout est dans le dossier du projet ;
+# - installée avec pip (paquet .whl, T16) : les fichiers en lecture seule (base de
+#   connaissances, jeux d'évaluation, thème) sont DANS le paquet ; ce qui s'écrit (modèle,
+#   données téléchargées, tickets, comptes) va dans ~/.support_agent ou SUPPORT_AGENT_HOME.
+# Installé par pip = rangé dans site-packages ; sinon sources (y compris /app dans Docker)
+DEPUIS_LES_SOURCES = not ({"site-packages", "dist-packages"} & set(PAQUET.parts))
+RESSOURCES = RACINE / "data" if DEPUIS_LES_SOURCES else PAQUET / "donnees"
+ACCUEIL = dossier("SUPPORT_AGENT_HOME",
+                  RACINE if DEPUIS_LES_SOURCES else Path.home() / ".support_agent")
+THEME_STREAMLIT = (RACINE / ".streamlit" / "config.toml" if DEPUIS_LES_SOURCES
+                   else RESSOURCES / "streamlit" / "config.toml")
+DATA = dossier("DATA_DIR", ACCUEIL / "data")  # sample/, eval/, raw/, processed/
+# Commande à conseiller quand le modèle manque
+COMMANDE_ENTRAINEMENT = ("python -m support_agent.datasets.construire && "
+                         "python -m support_agent.train" if DEPUIS_LES_SOURCES
+                         else "support-agent-train")
+
+
+def _lecture(nom: str) -> Path:
+    """Fichiers versionnés : ceux de DATA s'ils y sont (sources, Docker), sinon ceux du paquet."""
+    candidat = DATA / nom
+    return candidat if candidat.is_dir() else RESSOURCES / nom
+
+
+SAMPLE = _lecture("sample")
+MODELS = dossier("MODELS_DIR", ACCUEIL / "models")  # support.joblib et mesures
+TICKETS = dossier("TICKETS_DIR", ACCUEIL / "tickets")  # conversations, tickets, avis
 
 CATEGORIES: tuple[str, ...] = (
     "compte_acces",
@@ -55,13 +80,14 @@ INDETERMINE = "INDETERMINE"
 
 RAW = DATA / "raw"  # téléchargements (hors Git)
 PROCESSED = DATA / "processed"  # jeu d'entraînement construit (hors Git)
-EVAL = DATA / "eval"  # jeux d'évaluation écrits à la main (versionnés)
+EVAL = _lecture("eval")  # jeux d'évaluation écrits à la main (versionnés)
 
 
 class Settings(BaseSettings):
     """Valeurs lues dans l'environnement ou dans le fichier .env."""
 
-    model_config = SettingsConfigDict(env_file=RACINE / ".env", extra="ignore")
+    # .env du projet (sources) ou du dossier ~/.support_agent (paquet installé)
+    model_config = SettingsConfigDict(env_file=ACCUEIL / ".env", extra="ignore")
 
     jwt_secret: str = ""  # signe les jetons de connexion (32 caractères au moins)
     jwt_duree_minutes: int = 30  # durée de validité d'un jeton

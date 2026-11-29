@@ -19,3 +19,7 @@ models/*.joblib
 data/raw/
 data/processed/
 tickets/
+
+# Paquets construits (python -m build) : publiés dans les Releases, pas dans Git
+build/
+dist/

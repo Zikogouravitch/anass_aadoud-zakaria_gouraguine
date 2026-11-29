@@ -143,6 +143,7 @@ class Conversation:
     precisions: int = 0
     motif_escalade: Motif | None = None
     ticket_id: str | None = None
+    auteur: str | None = None  # nom du compte qui a ouvert la conversation (T15)
     historique: list[Tour] = field(default_factory=list)
 
     def en_dict(self) -> dict[str, Any]:
@@ -373,4 +374,5 @@ def brouillon(conv: Conversation) -> dict[str, Any]:
         "description": " ".join(conv.description),
         "articles_essayes": list(conv.articles_proposes),
         "tentatives": conv.tentatives,
+        "auteur": conv.auteur or "",
     }

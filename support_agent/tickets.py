@@ -47,6 +47,7 @@ class Ticket:
     cree_le: str = field(default_factory=maintenant)
     maj_le: str = field(default_factory=maintenant)
     note: str = ""
+    auteur: str = ""  # compte de l'employé (T15) ; vide pour les anciens tickets
 
     def en_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -92,6 +93,7 @@ class Tickets:
                 description=brouillon.get("description", ""),
                 articles_essayes=list(brouillon.get("articles_essayes", [])),
                 tentatives=int(brouillon.get("tentatives", 0)),
+                auteur=str(brouillon.get("auteur") or ""),
             )
             self._donnees[t.id] = t
             self._ecrire(t)

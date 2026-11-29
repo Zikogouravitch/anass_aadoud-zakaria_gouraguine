@@ -6,6 +6,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from support_agent.comptes import Role
 from support_agent.conversation import Action, Etat
 from support_agent.tickets import Statut
 
@@ -107,6 +108,7 @@ class TicketReponse(BaseModel):
     statut: Statut
     cree_le: str
     maj_le: str
+    auteur: str = ""
     note: str
 
 
@@ -164,6 +166,19 @@ class AvisReponse(BaseModel):
 class MajTicket(BaseModel):
     statut: Statut
     note: str = Field(default="", max_length=TAILLE_MAX)
+
+
+class ConnexionRequete(BaseModel):
+    nom: str = Field(min_length=1, max_length=64)
+    mot_de_passe: str = Field(min_length=1, max_length=256)
+
+
+class ConnexionReponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    nom: str
+    role: Role
+    expire_dans: int  # secondes
 
 
 class Sante(BaseModel):

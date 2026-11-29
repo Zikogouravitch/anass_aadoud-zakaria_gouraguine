@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import zlib
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -71,3 +72,33 @@ def stats_vides(monkeypatch: pytest.MonkeyPatch) -> None:
     from support_agent.ui.client import ClientAPI
 
     monkeypatch.setattr(ClientAPI, "stats", lambda self: calculer([], [], []))
+
+
+# --- authentification (T15) -------------------------------------------------------------
+
+
+def creer_app_test(*args: Any, role: str = "technicien", nom: str = "testeur",
+                   **kwargs: Any) -> Any:
+    """L'application avec un utilisateur déjà connecté (par défaut un technicien, qui a
+    accès à tout) : pour les tests des fonctionnalités. Les contrôles d'accès eux-mêmes
+    sont testés sur l'application réelle dans tests/test_auth.py."""
+    from support_agent.api.main import creer_app
+    from support_agent.comptes import Role
+    from support_agent.securite import Utilisateur, utilisateur_courant
+
+    app = creer_app(*args, **kwargs)
+    app.dependency_overrides[utilisateur_courant] = lambda: Utilisateur(nom, Role(role))
+    return app
+
+
+def ouvrir_app(role: str = "technicien") -> Any:
+    """L'interface avec une session déjà ouverte (sans passer par l'écran de connexion)."""
+    from streamlit.testing.v1 import AppTest
+
+    from tests.test_ui import APP
+
+    at = AppTest.from_file(APP, default_timeout=30)
+    at.session_state["jeton"] = "jeton-de-test"
+    at.session_state["nom"] = "testeur"
+    at.session_state["role"] = role
+    return at

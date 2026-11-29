@@ -10,7 +10,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from support_agent import bilan_tickets
-from support_agent.api.main import creer_app
 from support_agent.config import INDETERMINE
 from support_agent.conversation import Action, Conversation, Etat, Moteur
 from support_agent.escalade import (
@@ -25,6 +24,7 @@ from support_agent.escalade import (
 )
 from support_agent.stockage import Conversations
 from support_agent.tickets import Statut, Tickets
+from tests.conftest import creer_app_test as creer_app
 from tests.test_chat import Bouchon, Reglages, art
 
 # --- règles, une à une ------------------------------------------------------------

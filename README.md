@@ -83,6 +83,7 @@ streamlit run support_agent/ui/app.py             # interface : http://localhost
 | Route | Rôle |
 | --- | --- |
 | `GET /health` | État de l'API et du modèle (toujours ouverte) |
+| `POST /login` | Connexion : `{"nom": "...", "mot_de_passe": "..."}` → jeton JWT, nom, rôle |
 | `POST /predict` | Classement seul d'un message : catégorie, priorité, articles |
 | `POST /chat` | Un tour de conversation : `{"message": "..."}` puis `{"conversation_id": "...", "action": "resolu" \| "non_resolu" \| "technicien" \| "confirmer_ticket" \| "annuler"}` ou une réponse libre |
 | `POST /tickets` | Crée le ticket pré-rempli d'une conversation après confirmation : `{"conversation_id": "..."}` → `INC-00001` |
@@ -94,7 +95,28 @@ streamlit run support_agent/ui/app.py             # interface : http://localhost
 | `POST /feedback` | Avis de l'employé sur l'aide reçue : `{"conversation_id": "...", "utile": true, "commentaire": "..."}` |
 | `GET /stats` | Statistiques : incidents par catégorie, taux de résolution par l'agent, tickets (catégorie, priorité, statut, groupe), avis |
 
-Si `API_KEY` est rempli dans `.env`, chaque appel (sauf `/health`) doit envoyer l'en-tête `X-API-Key`.
+### Connexion (JWT)
+
+Chaque utilisateur se connecte avec son compte ; l'API répond par un jeton JWT valable 30 minutes (`JWT_DUREE_MINUTES`), à envoyer dans l'en-tête `Authorization: Bearer <jeton>`. Seuls `/health` et `/login` sont ouverts.
+
+```powershell
+python -m support_agent.comptes ajouter anass --role technicien   # demande le mot de passe (10 caractères au moins)
+python -m support_agent.comptes demo                              # comptes « employe » et « technicien » de démo
+python -m support_agent.comptes lister
+```
+
+| Route | Employé | Technicien |
+| --- | --- | --- |
+| `POST /login` | ouvert | ouvert |
+| `/chat`, `/predict`, `POST /tickets`, `/feedback` | ses propres conversations | toutes |
+| `GET /tickets/{id}` | ses propres tickets | tous |
+| `GET /tickets`, `PATCH /tickets/{id}`, `/assist`, `/stats` | refusé (403) | oui |
+| Onglets de l'interface | Chat, Track a ticket | les 4 |
+
+- Sans jeton, ou jeton faux ou expiré : 401 ; l'interface revient à l'écran de connexion.
+- Les mots de passe sont stockés hachés (scrypt avec sel) dans `tickets/comptes.json`, hors Git.
+- `JWT_SECRET` (dans `.env`, 32 caractères au moins) signe les jetons. S'il est vide, un secret aléatoire est tiré à chaque démarrage de l'API : il faut alors se reconnecter après un redémarrage.
+- Une conversation ou un ticket d'un autre employé répond 404 : son existence n'est pas révélée.
 
 Onglet **Statistics** : conversations, taux de résolution par l'agent, tickets et avis en tuiles ; tickets et incidents par catégorie, tickets par priorité ; derniers commentaires ; tableau des chiffres. Après une conversation terminée, l'employé peut donner son avis (👍 / 👎 + commentaire).
 
@@ -111,6 +133,7 @@ Une seule commande lance l'API (port 8000) et l'interface (port 8501) :
 ```powershell
 docker compose up --build                        # http://localhost:8501
 docker compose --profile train run --rm train    # 1re fois : données + modèle (~5 min, internet)
+docker compose exec api python -m support_agent.comptes demo   # comptes de démo (gardés dans le volume)
 docker compose down                              # arrêt ; les volumes sont gardés
 ```
 
@@ -121,7 +144,7 @@ Si le port 8501 ou 8000 est déjà pris sur le PC : `$env:UI_PORT=8511; $env:API
 | Image | `python:3.11-slim`, dépendances exactes de `requirements.lock` (torch CPU, sans CUDA), MiniLM téléchargé à la construction, utilisateur sans droits root |
 | Services | `api` (uvicorn, contrôle de santé sur `/health`), `ui` (Streamlit, démarre quand l'API est en bonne santé, `API_URL=http://api:8000`), `train` (à la demande) |
 | Volumes | `models` (modèle), `tickets` (conversations, tickets, avis), `donnees-brutes` et `donnees-construites` (téléchargements et jeu d'entraînement) |
-| Réglages | `.env` facultatif (`API_KEY`, `SEUIL_ABSTENTION`…) ; les dossiers du conteneur sont fixés par `docker-compose.yml` |
+| Réglages | `.env` facultatif (`JWT_SECRET`, `JWT_DUREE_MINUTES`, `SEUIL_ABSTENTION`…) ; les dossiers du conteneur sont fixés par `docker-compose.yml` |
 
 Sans modèle, l'API démarre quand même : `/health` répond `ok` et `/chat` renvoie 503 avec la commande à lancer. Un modèle déjà entraîné sur le PC peut aussi être copié dans le volume :
 
@@ -187,6 +210,7 @@ Dernière mesure de départ (`jeu_validation.csv`, 120 messages) : F1 macro **0,
 | `support_agent/datasets/` | Téléchargement, étiquetage et fusion des sources (Tobi-Bueck, Super User, CLINC150) |
 | `support_agent/api/` | API FastAPI (`/health`, `/predict`, `/chat`, `/tickets`, `/assist`, `/feedback`, `/stats`) |
 | `support_agent/avis.py`, `statistiques.py` | Avis des employés, calcul des statistiques |
+| `support_agent/comptes.py`, `securite.py` | Comptes (mots de passe hachés) et jetons JWT, droits par rôle |
 | `support_agent/escalade.py`, `tickets.py` | Règles d'escalade, tickets (création, suivi) |
 | `support_agent/assistant_fichier.py` | Fichier CSV de tickets : lecture, classement par lot, tri |
 | `support_agent/ui/` | Interface Streamlit (onglets Chat, Track a ticket, A file of tickets, Statistics) et client HTTP |

@@ -66,8 +66,11 @@ def test_job_docker(ci: dict[str, Any]) -> None:
     run = _commandes(job)
     assert "docker compose up -d --no-build" in run
     for verification in ("/health", '"status":"ok"', "8501/_stcore/health", "id -u)\" = 1000",
-                         "= 503"):
+                         "= 401", "= 503", "support_agent.comptes ajouter",
+                         "/login", "Authorization: Bearer", "::add-mask::"):
         assert verification in run, verification
+    # sans jeton (401) avant la connexion, puis connecté sans modèle (503)
+    assert run.index("= 401") < run.index("/login") < run.index("= 503")
 
 
 def test_journaux_et_nettoyage(ci: dict[str, Any]) -> None:
@@ -117,3 +120,15 @@ def test_modele_telechargeable_et_utilise_par_docker(ci: dict[str, Any]) -> None
     run = _commandes(ci["jobs"]["docker"])
     assert "docker compose cp modele-ci/models/support.joblib" in run
     assert '"modele_charge":true' in run and "KB-NET-01" in run
+
+
+def test_compte_de_la_ci_respecte_les_regles(ci: dict[str, Any]) -> None:
+    """Le compte créé par la CI doit être accepté (un nom trop court faisait tout échouer)."""
+    import re
+
+    from support_agent import comptes
+
+    run = _commandes(ci["jobs"]["docker"])
+    nom = re.search(r"comptes ajouter (\S+) --role", run)
+    assert nom is not None and comptes._NOM.match(nom.group(1)), nom
+    assert f'\\"nom\\":\\"{nom.group(1)}\\"' in run  # même nom à la connexion

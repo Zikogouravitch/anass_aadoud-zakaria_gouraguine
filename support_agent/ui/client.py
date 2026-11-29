@@ -13,12 +13,15 @@ class ErreurAPI(RuntimeError):
     """L'API est injoignable ou a renvoyé une erreur ; le message est lisible tel quel."""
 
 
+class ErreurAuthentification(ErreurAPI):
+    """401 : pas connecté, jeton faux ou expiré. L'interface revient à l'écran de connexion."""
+
+
 class ClientAPI:
-    def __init__(self, url: str | None = None, cle: str | None = None,
+    def __init__(self, url: str | None = None, jeton: str | None = None,
                  transport: httpx.BaseTransport | None = None, timeout: float = 30) -> None:
-        reglages = get_settings()
-        entetes = {"X-API-Key": cle if cle is not None else reglages.api_key}
-        self._http = httpx.Client(base_url=url or reglages.api_url, headers=entetes,
+        entetes = {"Authorization": f"Bearer {jeton}"} if jeton else {}
+        self._http = httpx.Client(base_url=url or get_settings().api_url, headers=entetes,
                                   timeout=timeout, transport=transport)
 
     def _appel(self, methode: str, chemin: str, **kw: Any) -> dict[str, Any]:
@@ -32,9 +35,14 @@ class ClientAPI:
                 detail = r.json().get("detail", r.text)
             except ValueError:
                 detail = r.text
-            raise ErreurAPI(f"Erreur {r.status_code} : {detail}")
+            classe = ErreurAuthentification if r.status_code == 401 else ErreurAPI
+            raise classe(f"Erreur {r.status_code} : {detail}")
         donnees: dict[str, Any] = r.json()
         return donnees
+
+    def login(self, nom: str, mot_de_passe: str) -> dict[str, Any]:
+        """Jeton JWT, nom et rôle ; ErreurAuthentification si refusé."""
+        return self._appel("POST", "/login", json={"nom": nom, "mot_de_passe": mot_de_passe})
 
     def sante(self) -> dict[str, Any]:
         return self._appel("GET", "/health")

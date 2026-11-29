@@ -5,6 +5,8 @@
 #                                             # 1re fois : construit les données et entraîne
 #                                             # le modèle dans le volume « models » (~5 min)
 #   docker compose down                       # arrête (les volumes sont gardés)
+#   docker compose exec api python -m support_agent.comptes demo
+#                                             # comptes de démo (volume « tickets »)
 #   UI_PORT=8511 API_PORT=8010 docker compose up   # si 8501 ou 8000 sont déjà pris
 #
 # Sans modèle entraîné, l'API démarre quand même : /health répond « ok » et /chat

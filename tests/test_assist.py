@@ -10,17 +10,16 @@ import pandas as pd
 import pytest
 import streamlit as st
 from fastapi.testclient import TestClient
-from streamlit.testing.v1 import AppTest
 
 from support_agent import assistant_fichier as af
-from support_agent.api.main import creer_app
 from support_agent.config import EVAL, SAMPLE
 from support_agent.modele import ModeleSupport, Prediction
 from support_agent.stockage import Conversations
 from support_agent.tickets import Tickets
 from support_agent.ui.client import ClientAPI, ErreurAPI
+from tests.conftest import creer_app_test as creer_app
+from tests.conftest import ouvrir_app
 from tests.test_chat import Bouchon, Reglages
-from tests.test_ui import APP
 
 # --- lecture du fichier -------------------------------------------------------------
 
@@ -172,7 +171,7 @@ def test_client_assist_csv() -> None:
         vus.append(req)
         return httpx.Response(200, json={"resume": {}, "lignes": []})
 
-    c = ClientAPI("http://api", cle="", transport=httpx.MockTransport(gestion))
+    c = ClientAPI("http://api", jeton=None, transport=httpx.MockTransport(gestion))
     c.assist_csv(b"text\nvpn\n")
     assert vus[0].url.path == "/assist/csv" and vus[0].headers["content-type"] == "text/csv"
     assert vus[0].content == b"text\nvpn\n"
@@ -195,7 +194,7 @@ def test_onglet_fichier(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(ClientAPI, "assist_csv", assist)
     monkeypatch.setattr(st, "file_uploader", lambda *a, **kw: FauxFichier())
-    at = AppTest.from_file(APP, default_timeout=30).run()
+    at = ouvrir_app().run()
     assert appels == [b"text\nvpn\n"]
     assert [m.value for m in at.tabs[2].metric] == ["6", "1", "2", "1"]  # onglet fichier
     assert "critical ticket(s) at the top" in at.error[0].value
@@ -211,5 +210,5 @@ def test_onglet_fichier_erreur(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(ClientAPI, "assist_csv", panne)
     monkeypatch.setattr(st, "file_uploader", lambda *a, **kw: FauxFichier())
-    at = AppTest.from_file(APP, default_timeout=30).run()
+    at = ouvrir_app().run()
     assert "aucune colonne de texte" in at.error[0].value

@@ -37,7 +37,7 @@ Un cas critique non escaladé expose à un risque de sécurité (compte compromi
 
 ## Risques éthiques ou de confidentialité (obligatoire)
 
-Les tickets contiennent la description écrite par l'employé : ils sont stockés localement en JSON Lines (`tickets/`, hors Git) et ne sont envoyés à aucun tiers. L'application n'a pas d'authentification (hors périmètre) : l'agent ne demande jamais de mot de passe, et la clé `API_KEY` protège l'API.
+Les tickets contiennent la description écrite par l'employé : ils sont stockés localement en JSON Lines (`tickets/`, hors Git) et ne sont envoyés à aucun tiers. Chaque utilisateur se connecte (jeton JWT, rôles employé et technicien) : un employé ne voit que ses conversations et ses tickets, et les mots de passe des comptes sont stockés hachés (scrypt). Dans la conversation, l'agent ne demande jamais de mot de passe.
 
 ## Approche écartée et pourquoi (facultatif)
 

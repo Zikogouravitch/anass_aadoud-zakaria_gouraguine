@@ -139,18 +139,32 @@ jobs:
           done
           echo "api et ui ne sont pas devenus healthy en 3 minutes"
           exit 1
-      - name: Vérifications sans modèle (critère de T10)
+      - name: Vérifications sans modèle (critère de T10) et connexion (T15)
         run: |
           set -eu
           curl -fsS http://localhost:8000/health | tee /dev/stderr | grep -q '"status":"ok"'
           curl -fsS http://localhost:8501/_stcore/health | grep -q ok
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8501/)" = 200
-          # sans modèle entraîné, /chat répond 503 avec la commande à lancer
-          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8000/chat \
-                 -H 'Content-Type: application/json' -d '{"message":"My VPN drops"}')
-          test "$code" = 503
           # le conteneur ne tourne pas en root
           test "$(docker compose exec -T api id -u)" = 1000
+          # sans jeton : 401
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8000/chat \
+                 -H 'Content-Type: application/json' -d '{"message":"My VPN drops"}')
+          test "$code" = 401
+          # compte de test (mot de passe aléatoire), puis connexion
+          MDP=$(python3 -c "import secrets; print(secrets.token_urlsafe(18))")
+          echo "::add-mask::$MDP"
+          echo "MDP=$MDP" >> "$GITHUB_ENV"
+          printf '%s\n' "$MDP" | docker compose exec -T api \
+            python -m support_agent.comptes ajouter ci-test --role employe --mot-de-passe-stdin
+          jeton=$(curl -fsS -X POST http://localhost:8000/login -H 'Content-Type: application/json' \
+                  -d "{\"nom\":\"ci-test\",\"mot_de_passe\":\"$MDP\"}" \
+                  | python3 -c "import json,sys; print(json.load(sys.stdin)['access_token'])")
+          # connecté mais sans modèle entraîné : 503 avec la commande à lancer
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8000/chat \
+                 -H "Authorization: Bearer $jeton" -H 'Content-Type: application/json' \
+                 -d '{"message":"My VPN drops"}')
+          test "$code" = 503
       - name: Récupération du modèle entraîné
         uses: actions/download-artifact@v4
         with:
@@ -166,7 +180,11 @@ jobs:
             curl -fsS http://localhost:8000/health 2>/dev/null | grep -q '"modele_charge":true' && break
             sleep 5
           done
-          reponse=$(curl -fsS -X POST http://localhost:8000/chat \
+          # nouvelle connexion : sans JWT_SECRET, le secret change à chaque démarrage
+          jeton=$(curl -fsS -X POST http://localhost:8000/login -H 'Content-Type: application/json' \
+                  -d "{\"nom\":\"ci-test\",\"mot_de_passe\":\"$MDP\"}" \
+                  | python3 -c "import json,sys; print(json.load(sys.stdin)['access_token'])")
+          reponse=$(curl -fsS -X POST http://localhost:8000/chat -H "Authorization: Bearer $jeton" \
                     -H 'Content-Type: application/json' \
                     -d '{"message":"My VPN keeps disconnecting every 10 minutes"}')
           echo "$reponse" | python3 -c "import json,sys; r=json.load(sys.stdin); print(r['etat'], r['prediction']['categorie'], r['article']['id'])"

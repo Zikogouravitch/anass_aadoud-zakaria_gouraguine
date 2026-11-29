@@ -8,9 +8,9 @@ from typing import Any
 
 import httpx
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from support_agent.ui.client import ClientAPI, ErreurAPI
+from tests.conftest import ouvrir_app
 
 APP = str(Path(__file__).resolve().parent.parent / "support_agent" / "ui" / "app.py")
 
@@ -19,7 +19,7 @@ APP = str(Path(__file__).resolve().parent.parent / "support_agent" / "ui" / "app
 
 
 def _client(gestion: Any) -> ClientAPI:
-    return ClientAPI("http://api", cle="k", transport=httpx.MockTransport(gestion))
+    return ClientAPI("http://api", jeton="k", transport=httpx.MockTransport(gestion))
 
 
 def test_client_chat_envoie_seulement_les_champs_remplis() -> None:
@@ -32,7 +32,7 @@ def test_client_chat_envoie_seulement_les_champs_remplis() -> None:
     c = _client(gestion)
     assert c.chat("VPN down")["conversation_id"] == "c1"
     assert json.loads(vus[0].content) == {"message": "VPN down"}
-    assert vus[0].headers["X-API-Key"] == "k"
+    assert vus[0].headers["Authorization"] == "Bearer k"
     c.chat(conversation_id="c1", action="resolu")
     assert json.loads(vus[1].content) == {"conversation_id": "c1", "action": "resolu"}
 
@@ -103,7 +103,7 @@ def faux_chat(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, ...]]:
 
 
 def test_app_conversation(faux_chat: list[tuple[Any, ...]]) -> None:
-    at = AppTest.from_file(APP, default_timeout=30).run()
+    at = ouvrir_app().run()
     assert at.title[0].value == "IT support agent"
     at.chat_input[0].set_value("My VPN drops").run()
     assert faux_chat[0] == ("My VPN drops", None, None)
@@ -123,7 +123,7 @@ def test_app_conversation(faux_chat: list[tuple[Any, ...]]) -> None:
     assert "INC-00001" in at.success[0].value
     assert at.text_input(key="numero_ticket").value == "INC-00001"  # pré-rempli
 
-    at.sidebar.button[0].click().run()  # nouvelle conversation
+    next(b for b in at.sidebar.button if b.label == "New conversation").click().run()
     assert len(at.chat_message) == 0
 
 
@@ -134,7 +134,7 @@ def test_app_suivi_ticket(monkeypatch: pytest.MonkeyPatch) -> None:
         raise ErreurAPI("Erreur 404 : ticket inconnu")
 
     monkeypatch.setattr(ClientAPI, "ticket", ticket)
-    at = AppTest.from_file(APP, default_timeout=30).run()
+    at = ouvrir_app().run()
     at.button(key="FormSubmitter:suivi-Track").click().run()  # champ vide : rien
     assert not at.subheader
     at.text_input(key="numero_ticket").set_value("INC-00001")
@@ -157,6 +157,6 @@ def test_app_api_injoignable(monkeypatch: pytest.MonkeyPatch) -> None:
         raise ErreurAPI("API injoignable (http://x)")
 
     monkeypatch.setattr(ClientAPI, "chat", panne)
-    at = AppTest.from_file(APP, default_timeout=30).run()
+    at = ouvrir_app().run()
     at.chat_input[0].set_value("hello").run()
     assert "API injoignable" in at.error[0].value

@@ -7,9 +7,7 @@ from typing import Any
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
-from streamlit.testing.v1 import AppTest
 
-from support_agent.api.main import creer_app
 from support_agent.config import INDETERMINE
 from support_agent.conversation import (
     ACCUEIL,
@@ -23,8 +21,9 @@ from support_agent.modele import ModeleSupport, Prediction
 from support_agent.stockage import Conversations
 from support_agent.tickets import Tickets
 from support_agent.ui.client import ClientAPI
+from tests.conftest import creer_app_test as creer_app
+from tests.conftest import ouvrir_app
 from tests.test_chat import Bouchon, Reglages
-from tests.test_ui import APP
 
 
 class BouchonCharabia(Bouchon):
@@ -123,7 +122,7 @@ def test_interface_ignore_les_espaces(monkeypatch: pytest.MonkeyPatch) -> None:
         return {}
 
     monkeypatch.setattr(ClientAPI, "chat", chat)
-    at = AppTest.from_file(APP, default_timeout=30).run()
+    at = ouvrir_app().run()
     at.chat_input[0].set_value("     ").run()
     assert appels == [] and len(at.chat_message) == 0 and not at.error
 

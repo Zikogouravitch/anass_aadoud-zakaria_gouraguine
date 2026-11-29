@@ -11,9 +11,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from streamlit.testing.v1 import AppTest
 
-from support_agent.api.main import creer_app
 from support_agent.avis import Avis, AvisEmployes
 from support_agent.conversation import Conversation, Etat, Moteur
 from support_agent.statistiques import calculer
@@ -21,8 +19,9 @@ from support_agent.stockage import Conversations
 from support_agent.tickets import Tickets
 from support_agent.ui import statistiques as ui_stats
 from support_agent.ui.client import ClientAPI, ErreurAPI
+from tests.conftest import creer_app_test as creer_app
+from tests.conftest import ouvrir_app
 from tests.test_chat import Bouchon, Reglages
-from tests.test_ui import APP
 
 
 @pytest.fixture
@@ -185,7 +184,7 @@ def _stats_de_test(dossier: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, 
 def test_onglet_statistiques(dossier: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     stats = _stats_de_test(dossier, monkeypatch)
     monkeypatch.setattr(ClientAPI, "stats", lambda self: stats)
-    at = AppTest.from_file(APP, default_timeout=30).run()
+    at = ouvrir_app().run()
     tuiles = {m.label: m.value for m in at.tabs[3].metric}
     assert tuiles["Tickets"] == "3" and tuiles["Solved by the agent"] == "20%"
     assert tuiles["Helpful answers"] == "100%" and tuiles["Conversations"] == "6"
@@ -206,14 +205,14 @@ def test_barres() -> None:
 
 
 def test_onglet_statistiques_vide_et_erreur(monkeypatch: pytest.MonkeyPatch) -> None:
-    at = AppTest.from_file(APP, default_timeout=30).run()  # statistiques vides (conftest)
+    at = ouvrir_app().run()  # statistiques vides (conftest)
     assert any("no data yet" in i.value for i in at.info)
 
     def panne(self: ClientAPI) -> dict[str, Any]:
         raise ErreurAPI("API injoignable (http://x)")
 
     monkeypatch.setattr(ClientAPI, "stats", panne)
-    at = AppTest.from_file(APP, default_timeout=30).run()
+    at = ouvrir_app().run()
     assert any("API injoignable" in e.value for e in at.error)
 
 
@@ -225,7 +224,7 @@ def test_rafraichir(monkeypatch: pytest.MonkeyPatch) -> None:
         return calculer([], [], [])
 
     monkeypatch.setattr(ClientAPI, "stats", stats)
-    at = AppTest.from_file(APP, default_timeout=30).run()
+    at = ouvrir_app().run()
     at.run()  # pas de nouvel appel : les statistiques sont gardées dans la session
     assert len(appels) == 1
     at.button(key="stats-rafraichir").click().run()
@@ -247,7 +246,7 @@ def test_avis_dans_le_chat(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(ClientAPI, "chat", lambda self, *a, **kw: resolu)
     monkeypatch.setattr(ClientAPI, "feedback", feedback)
-    at = AppTest.from_file(APP, default_timeout=30).run()
+    at = ouvrir_app().run()
     at.chat_input[0].set_value("My VPN drops").run()
     at.text_input(key="commentaire-c1").set_value("Very fast")
     at.button(key="avis-oui-c1").click().run()
@@ -266,7 +265,7 @@ def test_avis_dans_le_chat_erreur(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(ClientAPI, "chat", lambda self, *a, **kw: resolu)
     monkeypatch.setattr(ClientAPI, "feedback", panne)
-    at = AppTest.from_file(APP, default_timeout=30).run()
+    at = ouvrir_app().run()
     at.chat_input[0].set_value("hello").run()
     at.button(key="avis-non-c2").click().run()
     assert any("conversation inconnue" in e.value for e in at.error)
@@ -281,7 +280,7 @@ def test_client_stats_et_feedback() -> None:
         vus.append(req)
         return httpx.Response(200, json={})
 
-    c = ClientAPI("http://api", cle="", transport=httpx.MockTransport(gestion))
+    c = ClientAPI("http://api", jeton=None, transport=httpx.MockTransport(gestion))
     c.feedback("c1", False, "slow")
     assert vus[0].url.path == "/feedback" and b'"utile":false' in vus[0].content.replace(
         b" ", b"")

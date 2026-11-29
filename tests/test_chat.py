@@ -12,7 +12,6 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from support_agent.api.main import creer_app
 from support_agent.config import HORS_SUJET, INDETERMINE
 from support_agent.conversation import (
     Action,
@@ -26,6 +25,7 @@ from support_agent.data import charger_base
 from support_agent.modele import Hyper, ModeleSupport, Prediction
 from support_agent.stockage import Conversations
 from support_agent.tickets import Tickets
+from tests.conftest import creer_app_test as creer_app
 
 BASE = {a.id: a for a in charger_base()}
 
@@ -234,17 +234,6 @@ def test_erreurs_de_requete(client: TestClient) -> None:
     assert client.post("/chat", json={"message": "x" * 2001}).status_code == 422
     r = client.post("/chat", json={"conversation_id": "inconnue", "message": "hi"})
     assert r.status_code == 404
-
-
-def test_cle_api(bouchon: Bouchon, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("support_agent.api.main.get_settings", lambda: Reglages("secret"))
-    c = TestClient(creer_app(bouchon, Conversations(None), Tickets(None)))
-    assert c.post("/chat", json={"message": "vpn"}).status_code == 401
-    assert c.post("/chat", json={"message": "vpn"},
-                  headers={"X-API-Key": "faux"}).status_code == 401
-    assert c.post("/chat", json={"message": "vpn"},
-                  headers={"X-API-Key": "secret"}).status_code == 200
-    assert c.get("/health").status_code == 200  # /health reste ouvert
 
 
 def test_health_et_predict(client: TestClient) -> None:

@@ -94,4 +94,4 @@ def test_aucun_secret_versionne() -> None:
     ignores = (config.RACINE / ".gitignore").read_text(encoding="utf-8").splitlines()
     assert ".env" in ignores
     exemple = (config.RACINE / ".env.example").read_text(encoding="utf-8")
-    assert "API_KEY=\n" in exemple  # le modèle ne contient aucune vraie clé
+    assert "JWT_SECRET=\n" in exemple  # le modèle ne contient aucun vrai secret

@@ -15,8 +15,8 @@ from streamlit.testing.v1 import AppTest
 from support_agent.config import EVAL
 from support_agent.ui import statistiques as ui_stats
 from support_agent.ui.client import ClientAPI
+from tests.conftest import ouvrir_app
 from tests.test_assist import FauxFichier, _traiter
-from tests.test_ui import APP
 
 ONGLET_FICHIER = 2
 
@@ -29,12 +29,12 @@ def test_graphiques_apres_depot(monkeypatch: pytest.MonkeyPatch) -> None:
     resultat = _traiter()
     monkeypatch.setattr(ClientAPI, "assist_csv", lambda self, contenu: resultat)
     monkeypatch.setattr(st, "file_uploader", lambda *a, **kw: FauxFichier())
-    at = AppTest.from_file(APP, default_timeout=30).run()
+    at = ouvrir_app().run()
     assert len(_graphiques(at)) == 2  # par catégorie, par priorité
 
 
 def test_pas_de_graphique_sans_fichier() -> None:
-    at = AppTest.from_file(APP, default_timeout=30).run()
+    at = ouvrir_app().run()
     assert _graphiques(at) == []
 
 
@@ -66,9 +66,9 @@ def test_vrai_fichier_de_validation(monkeypatch: pytest.MonkeyPatch) -> None:
     """Le résumé de /assist sur jeu_validation.csv alimente bien les deux graphiques."""
     from fastapi.testclient import TestClient
 
-    from support_agent.api.main import creer_app
     from support_agent.stockage import Conversations
     from support_agent.tickets import Tickets
+    from tests.conftest import creer_app_test as creer_app
     from tests.test_chat import Bouchon, Reglages
 
     monkeypatch.setattr("support_agent.api.main.get_settings", lambda: Reglages())

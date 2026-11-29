@@ -63,7 +63,8 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=RACINE / ".env", extra="ignore")
 
-    api_key: str = ""
+    jwt_secret: str = ""  # signe les jetons de connexion (32 caractères au moins)
+    jwt_duree_minutes: int = 30  # durée de validité d'un jeton
     api_url: str = "http://localhost:8000"
     seuil_abstention: float = 0.50
     ollama_active: bool = False

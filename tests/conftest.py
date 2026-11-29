@@ -61,3 +61,13 @@ def modele(encodeur: FauxEncodeur, petit_jeu: pd.DataFrame) -> ModeleSupport:
     m = ModeleSupport(Hyper(C=1.0, seuil=0.3, min_df=1))
     m.utiliser(encodeur, BaseConnaissances(encodeur))
     return m.entrainer(petit_jeu)
+
+
+@pytest.fixture(autouse=True)
+def stats_vides(monkeypatch: pytest.MonkeyPatch) -> None:
+    """L'onglet Statistics s'affiche à chaque exécution de l'interface : sans API réelle
+    dans les tests, /stats renvoie des statistiques vides (les tests de T9 le remplacent)."""
+    from support_agent.statistiques import calculer
+    from support_agent.ui.client import ClientAPI
+
+    monkeypatch.setattr(ClientAPI, "stats", lambda self: calculer([], [], []))

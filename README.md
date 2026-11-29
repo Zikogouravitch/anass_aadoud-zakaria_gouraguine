@@ -79,8 +79,14 @@ streamlit run support_agent/ui/app.py             # interface : http://localhost
 | `PATCH /tickets/{id}` | Mise à jour par un technicien : `{"statut": "en_cours" \| "resolu" \| "ferme", "note": "..."}` |
 | `POST /assist` | Classe un lot de messages `{"textes": [...]}` et le trie : cas critiques en tête, hors sujet à la fin |
 | `POST /assist/csv` | Même traitement pour un fichier CSV envoyé tel quel (`Content-Type: text/csv`, 2 Mo et 2 000 lignes au plus) |
+| `POST /feedback` | Avis de l'employé sur l'aide reçue : `{"conversation_id": "...", "utile": true, "commentaire": "..."}` |
+| `GET /stats` | Statistiques : incidents par catégorie, taux de résolution par l'agent, tickets (catégorie, priorité, statut, groupe), avis |
 
 Si `API_KEY` est rempli dans `.env`, chaque appel (sauf `/health`) doit envoyer l'en-tête `X-API-Key`.
+
+Onglet **Statistics** : conversations, taux de résolution par l'agent, tickets et avis en tuiles ; tickets et incidents par catégorie, tickets par priorité ; derniers commentaires ; tableau des chiffres. Après une conversation terminée, l'employé peut donner son avis (👍 / 👎 + commentaire).
+
+Les conversations, tickets et avis sont gardés dans `tickets/` (JSON Lines, hors Git) et relus au démarrage : un redémarrage de l'API ne perd rien.
 
 Onglet **A file of tickets** : un CSV de tickets (colonne `text`, `message` ou `description`) est classé, puis trié pour les techniciens (critiques en tête), avec export du résultat.
 
@@ -139,10 +145,11 @@ Dernière mesure de départ (`jeu_validation.csv`, 120 messages) : F1 macro **0,
 | --- | --- |
 | `support_agent/` | Cœur : configuration, données, modèle, base de connaissances, escalade |
 | `support_agent/datasets/` | Téléchargement, étiquetage et fusion des sources (Tobi-Bueck, Super User, CLINC150) |
-| `support_agent/api/` | API FastAPI (`/health`, `/predict`, `/chat`, `/tickets`, `/assist`) |
+| `support_agent/api/` | API FastAPI (`/health`, `/predict`, `/chat`, `/tickets`, `/assist`, `/feedback`, `/stats`) |
+| `support_agent/avis.py`, `statistiques.py` | Avis des employés, calcul des statistiques |
 | `support_agent/escalade.py`, `tickets.py` | Règles d'escalade, tickets (création, suivi) |
 | `support_agent/assistant_fichier.py` | Fichier CSV de tickets : lecture, classement par lot, tri |
-| `support_agent/ui/` | Interface Streamlit (onglets Chat, Track a ticket, A file of tickets) et client HTTP |
+| `support_agent/ui/` | Interface Streamlit (onglets Chat, Track a ticket, A file of tickets, Statistics) et client HTTP |
 | `data/sample/` | Jeu d'essai versionné (100 tickets, 57 articles, 20 cas du jeu d'or) |
 | `data/eval/` | Jeux d'évaluation écrits à la main : validation (120) et indépendant (126) |
 | `tests/` | Tests pytest |

@@ -121,7 +121,7 @@ def test_app_conversation(faux_chat: list[tuple[Any, ...]]) -> None:
     next(b for b in at.button if b.label == "🎫 Create ticket").click().run()
     assert faux_chat[2] == (None, "c1", "confirmer_ticket")
     assert "INC-00001" in at.success[0].value
-    assert at.text_input[0].value == "INC-00001"  # pré-rempli dans le suivi
+    assert at.text_input(key="numero_ticket").value == "INC-00001"  # pré-rempli
 
     at.sidebar.button[0].click().run()  # nouvelle conversation
     assert len(at.chat_message) == 0
@@ -137,12 +137,12 @@ def test_app_suivi_ticket(monkeypatch: pytest.MonkeyPatch) -> None:
     at = AppTest.from_file(APP, default_timeout=30).run()
     at.button(key="FormSubmitter:suivi-Track").click().run()  # champ vide : rien
     assert not at.subheader
-    at.text_input[0].set_value("INC-00001")
+    at.text_input(key="numero_ticket").set_value("INC-00001")
     at.button(key="FormSubmitter:suivi-Track").click().run()
     assert at.subheader[0].value == "INC-00001 · 🟡 Open"
     assert at.metric[1].value == "Network"
     assert "We are on it" in at.info[0].value and at.error  # cas critique signalé
-    at.text_input[0].set_value("INC-00404")
+    at.text_input(key="numero_ticket").set_value("INC-00404")
     at.button(key="FormSubmitter:suivi-Track").click().run()
     assert "ticket inconnu" in at.error[0].value
 

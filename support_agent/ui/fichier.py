@@ -33,7 +33,7 @@ def afficher(resultat: dict[str, Any], nom: str) -> None:
     c4.metric("Off-topic", r["hors_sujet"])
     if r["critiques"]:
         st.error(f"{r['critiques']} critical ticket(s) at the top of the list: handle them first.")
-    st.dataframe(tableau(resultat["lignes"]), hide_index=True, use_container_width=True)
+    st.dataframe(tableau(resultat["lignes"]), hide_index=True, width="stretch")
     st.caption("Sorted: critical first, then priority high → low, off-topic last. "
                "Per category: " + ", ".join(f"{k} {v}" for k, v in r["par_categorie"].items()))
     st.download_button("⬇️ Download the sorted file (CSV)", en_csv(resultat["lignes"]),

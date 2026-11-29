@@ -146,6 +146,21 @@ class AssistReponse(BaseModel):
     lignes: list[LigneAssist]
 
 
+class AvisRequete(BaseModel):
+    conversation_id: str = Field(min_length=1, max_length=64)
+    utile: bool
+    commentaire: str = Field(default="", max_length=1000)
+
+
+class AvisReponse(BaseModel):
+    conversation_id: str
+    utile: bool
+    commentaire: str
+    etat: str
+    categorie: str | None
+    date: str
+
+
 class MajTicket(BaseModel):
     statut: Statut
     note: str = Field(default="", max_length=TAILLE_MAX)

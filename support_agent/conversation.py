@@ -148,6 +148,16 @@ class Conversation:
     def en_dict(self) -> dict[str, Any]:
         return asdict(self)
 
+    @classmethod
+    def depuis_dict(cls, d: dict[str, Any]) -> Conversation:
+        """Reconstruit une conversation à partir d'une ligne du journal."""
+        d = dict(d)
+        d["etat"] = Etat(d["etat"])
+        d["motif_escalade"] = Motif(d["motif_escalade"]) if d.get("motif_escalade") else None
+        d["historique"] = [Tour(**t) for t in d.get("historique", [])]
+        connus = set(cls.__dataclass_fields__)
+        return cls(**{k: v for k, v in d.items() if k in connus})
+
 
 @dataclass
 class Reponse:

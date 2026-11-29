@@ -197,7 +197,7 @@ def test_onglet_fichier(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(st, "file_uploader", lambda *a, **kw: FauxFichier())
     at = AppTest.from_file(APP, default_timeout=30).run()
     assert appels == [b"text\nvpn\n"]
-    assert [m.value for m in at.metric][-4:] == ["6", "1", "2", "1"]
+    assert [m.value for m in at.tabs[2].metric] == ["6", "1", "2", "1"]  # onglet fichier
     assert "critical ticket(s) at the top" in at.error[0].value
     tableau = at.dataframe[0].value
     assert tableau.iloc[0]["Line"] == 4 and tableau.iloc[0]["Critical"] == "⚠️ yes"

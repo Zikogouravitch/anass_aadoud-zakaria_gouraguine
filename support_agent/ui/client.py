@@ -44,6 +44,14 @@ class ClientAPI:
         return self._appel("POST", "/assist/csv", content=contenu,
                            headers={"Content-Type": "text/csv"})
 
+    def stats(self) -> dict[str, Any]:
+        return self._appel("GET", "/stats")
+
+    def feedback(self, conversation_id: str, utile: bool, commentaire: str = ""
+                 ) -> dict[str, Any]:
+        return self._appel("POST", "/feedback", json={
+            "conversation_id": conversation_id, "utile": utile, "commentaire": commentaire})
+
     def ticket(self, ident: str) -> dict[str, Any]:
         return self._appel("GET", f"/tickets/{ident}")
 

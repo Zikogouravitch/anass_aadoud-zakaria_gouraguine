@@ -13,7 +13,7 @@ import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from dataclasses import asdict
-from typing import Annotated
+from typing import Annotated, Any
 
 import pandas as pd
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Query, Request, status
@@ -22,6 +22,8 @@ from support_agent import __version__
 from support_agent.api.schemas import (
     AssistReponse,
     AssistRequete,
+    AvisReponse,
+    AvisRequete,
     ChatReponse,
     ChatRequete,
     MajTicket,
@@ -32,9 +34,11 @@ from support_agent.api.schemas import (
     TicketReponse,
 )
 from support_agent.assistant_fichier import FichierInvalide, lire_csv, traiter
+from support_agent.avis import Avis, AvisEmployes
 from support_agent.config import get_settings
 from support_agent.conversation import Action, Conversation, Etat, Modele, Moteur
 from support_agent.modele import ModeleSupport
+from support_agent.statistiques import calculer
 from support_agent.stockage import Conversations
 from support_agent.tickets import Statut, Tickets
 
@@ -48,11 +52,12 @@ class Services:
 
     def __init__(self, modele: Modele | None = None,
                  conversations: Conversations | None = None,
-                 tickets: Tickets | None = None) -> None:
+                 tickets: Tickets | None = None, avis: AvisEmployes | None = None) -> None:
         self._modele = modele
         self._verrou = threading.Lock()
         self.conversations = conversations if conversations is not None else Conversations()
         self.tickets = tickets if tickets is not None else Tickets()
+        self.avis = avis if avis is not None else AvisEmployes()
 
     @property
     def modele_charge(self) -> bool:
@@ -99,8 +104,8 @@ ServicesDep = Annotated[Services, Depends(services)]
 
 
 def creer_app(modele: Modele | None = None, conversations: Conversations | None = None,
-              tickets: Tickets | None = None) -> FastAPI:
-    svc = Services(modele, conversations, tickets)
+              tickets: Tickets | None = None, avis: AvisEmployes | None = None) -> FastAPI:
+    svc = Services(modele, conversations, tickets, avis)
 
     @asynccontextmanager
     async def cycle_de_vie(_: FastAPI) -> AsyncIterator[None]:
@@ -182,6 +187,25 @@ def creer_app(modele: Modele | None = None, conversations: Conversations | None 
         except FichierInvalide as e:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from e
         return AssistReponse(**traiter(s.modele, df))
+
+    @app.post("/feedback", response_model=AvisReponse, status_code=status.HTTP_201_CREATED,
+              dependencies=protege)
+    def donner_avis(req: AvisRequete, s: ServicesDep) -> AvisReponse:
+        """Avis de l'employé sur l'aide reçue ; un nouvel avis remplace le précédent."""
+        conv = s.conversation(req.conversation_id)
+        if conv.etat == Etat.NOUVELLE:
+            raise HTTPException(status.HTTP_409_CONFLICT, "aucune aide donnée dans cette "
+                                                          "conversation")
+        a = s.avis.ajouter(Avis(conv.id, req.utile, req.commentaire.strip(), str(conv.etat),
+                                (conv.prediction or {}).get("categorie")))
+        return AvisReponse(**a.en_dict())
+
+    @app.get("/stats", dependencies=protege)
+    def statistiques(s: ServicesDep) -> dict[str, Any]:
+        """Incidents par catégorie, taux de résolution, tickets (catégorie, priorité,
+        statut, groupe) et avis des employés."""
+        return calculer(s.conversations.toutes(), s.tickets.lister(None, max(1, len(s.tickets))),
+                        s.avis.tous())
 
     @app.patch("/tickets/{ident}", response_model=TicketReponse, dependencies=protege)
     def maj_ticket(ident: str, req: MajTicket, s: ServicesDep) -> TicketReponse:

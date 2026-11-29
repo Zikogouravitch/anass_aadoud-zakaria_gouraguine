@@ -1,4 +1,4 @@
-"""Interface de l'agent (onglets Chat, Track a ticket et A file of tickets).
+"""Interface de l'agent (onglets Chat, Track a ticket, A file of tickets, Statistics).
 
     streamlit run support_agent/ui/app.py     # l'API doit tourner (API_URL dans .env)
 """
@@ -11,6 +11,7 @@ import streamlit as st
 
 from support_agent.ui.client import ClientAPI, ErreurAPI
 from support_agent.ui.fichier import onglet_fichier
+from support_agent.ui.statistiques import onglet_statistiques
 
 LIBELLES = {
     "resolu": "✅ Solved",
@@ -52,12 +53,42 @@ def envoyer(message: str | None = None, action: str | None = None) -> None:
     s.derniere = rep
     s.tours.append(("assistant", rep["message"]))
     if rep.get("ticket"):
-        s.dernier_ticket = rep["ticket"]["id"]  # pré-rempli dans l'onglet de suivi
+        s.numero_ticket = rep["ticket"]["id"]  # pré-rempli dans l'onglet de suivi
 
 
 def nouvelle_conversation() -> None:
     s = _etat()
     s.conversation_id, s.tours, s.derniere, s.erreur = None, [], None, None
+
+
+FINS = {"resolue", "ticket_cree", "fermee"}  # conversation terminée : on demande un avis
+
+
+def envoyer_avis(utile: bool) -> None:
+    s = _etat()
+    commentaire = st.session_state.get(f"commentaire-{s.conversation_id}", "")
+    try:
+        client().feedback(s.conversation_id, utile, commentaire)
+    except ErreurAPI as e:
+        s.erreur = str(e)
+        return
+    s.avis_donnes = {*s.get("avis_donnes", set()), s.conversation_id}
+    st.session_state.pop("stats", None)  # les statistiques seront recalculées
+
+
+def zone_avis() -> None:
+    s = _etat()
+    if s.conversation_id in s.get("avis_donnes", set()):
+        st.caption("Thank you for your feedback!")
+        return
+    st.write("**Was this helpful?**")
+    st.text_input("Comment (optional)", key=f"commentaire-{s.conversation_id}",
+                  max_chars=1000)
+    oui, non = st.columns(2)
+    oui.button("👍 Yes", key=f"avis-oui-{s.conversation_id}", on_click=envoyer_avis,
+               kwargs={"utile": True})
+    non.button("👎 No", key=f"avis-non-{s.conversation_id}", on_click=envoyer_avis,
+               kwargs={"utile": False})
 
 
 def bandeau(rep: dict[str, Any]) -> None:
@@ -95,6 +126,8 @@ def onglet_chat() -> None:
             if action in LIBELLES:
                 col.button(LIBELLES[action], key=f"{action}-{len(s.tours)}",
                            on_click=envoyer, kwargs={"action": action})
+        if rep.get("etat") in FINS:
+            zone_avis()
     if s.erreur:
         st.error(s.erreur)
     message = st.chat_input("Describe your IT problem (in English)", max_chars=2000)
@@ -104,10 +137,9 @@ def onglet_chat() -> None:
 
 
 def onglet_suivi() -> None:
-    s = _etat()
+    _etat()
     with st.form("suivi"):
-        ident = st.text_input("Ticket number", value=s.get("dernier_ticket", ""),
-                              placeholder="INC-00001")
+        ident = st.text_input("Ticket number", placeholder="INC-00001", key="numero_ticket")
         envoye = st.form_submit_button("Track")
     if not (envoye and ident.strip()):
         return
@@ -137,13 +169,16 @@ def main() -> None:
     st.sidebar.button("New conversation", on_click=nouvelle_conversation)
     st.sidebar.caption("Level-1 IT support. Answers come from validated knowledge-base "
                        "articles; critical cases go straight to a technician.")
-    chat, suivi, fichier = st.tabs(["Chat", "Track a ticket", "A file of tickets"])
+    chat, suivi, fichier, stats = st.tabs(["Chat", "Track a ticket", "A file of tickets",
+                                           "Statistics"])
     with chat:
         onglet_chat()
     with suivi:
         onglet_suivi()
     with fichier:
         onglet_fichier(client())
+    with stats:
+        onglet_statistiques(client())
 
 
 main()

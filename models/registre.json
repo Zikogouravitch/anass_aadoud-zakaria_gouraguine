@@ -1,0 +1,25 @@
+{
+  "version": "1",
+  "run_id": "ec440c3644b14ca8b0729f6de2105df9",
+  "decision": "champion",
+  "explication": "premier modèle qui respecte les seuils",
+  "seuils_respectes": true,
+  "indicateurs": {
+    "f1_macro": 0.917,
+    "top1": 0.848,
+    "top3": 0.962,
+    "abstention": 0.083,
+    "exactitude_reponses_donnees": 0.936,
+    "critiques_manques": 0.0,
+    "hors_sujet_refuses": 12.0,
+    "tickets_corrects": 10.0,
+    "tickets_en_trop": 0.0,
+    "tickets_manques": 0.0,
+    "conversations_conformes": 29.0,
+    "test20_f1_macro": 0.89,
+    "test20_exactitude": 0.892,
+    "duree_entrainement_s": 274.7
+  },
+  "empreinte_predictions": "f434e94a99c2",
+  "champion": "1"
+}

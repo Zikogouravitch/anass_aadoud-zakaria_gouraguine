@@ -65,3 +65,21 @@ stages:
     metrics:
       - models/bilan_tickets.json:
           cache: false
+
+  registre:
+    # T20 : run MLflow, version du registre, seuils (échec = pipeline refusé), champion
+    cmd: python -m support_agent.registre enregistrer
+    deps:
+      - models/support.joblib
+      - models/metrics.json
+      - models/eval_validation.json
+      - models/bilan_tickets.json
+      - support_agent/registre.py
+    params:
+      - donnees.hors_sujet
+      - modele.C
+      - modele.seuil
+      - modele.min_df
+    metrics:
+      - models/registre.json:
+          cache: false

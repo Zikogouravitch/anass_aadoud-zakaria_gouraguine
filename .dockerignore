@@ -25,3 +25,8 @@ dvc.lock
 dvc.yaml
 params.yaml
 **/*.dvc
+
+# MLflow : base et fichiers des runs, inutiles dans l'image
+mlflow.db
+mlartifacts
+mlruns

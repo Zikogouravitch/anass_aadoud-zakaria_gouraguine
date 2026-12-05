@@ -23,3 +23,8 @@ tickets/
 # Paquets construits (python -m build) : publiés dans les Releases, pas dans Git
 build/
 dist/
+
+# MLflow (T20) : base des runs et du registre, fichiers des runs — locaux (voir README)
+mlflow.db
+mlartifacts/
+mlruns/

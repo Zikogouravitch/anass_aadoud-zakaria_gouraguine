@@ -9,12 +9,15 @@ aiohttp==3.14.5
     # via
     #   aiohttp-retry
     #   fsspec
+    #   mlflow
 aiohttp-retry==2.9.1
     # via
     #   dvc-http
     #   scmrepo
 aiosignal==1.4.0
     # via aiohttp
+alembic==1.20.1
+    # via mlflow
 altair==6.3.0
     # via streamlit
 amqp==5.4.2
@@ -32,6 +35,7 @@ antlr4-python3-runtime==4.9.3
 anyio==4.13.0
     # via
     #   httpx
+    #   mlflow-skinny
     #   starlette
     #   streamlit
     #   watchfiles
@@ -53,14 +57,21 @@ attrs==26.1.0
     #   sqltrie
 billiard==4.3.2
     # via celery
+blinker==1.9.0
+    # via flask
 build==1.6.1
     # via -r requirements-dev.txt
+cachetools==7.3.6
+    # via
+    #   mlflow-skinny
+    #   mlflow-tracing
 celery==5.7.0
     # via
     #   dvc
     #   dvc-task
 certifi==2026.10.23
     # via
+    #   databricks-sdk
     #   httpcore
     #   httpx
     #   requests
@@ -76,8 +87,10 @@ click==8.5.0
     #   click-didyoumean
     #   click-plugins
     #   click-repl
+    #   flask
     #   gto
     #   huggingface-hub
+    #   mlflow-skinny
     #   streamlit
     #   typer
     #   uvicorn
@@ -87,6 +100,8 @@ click-plugins==1.1.1.2
     # via celery
 click-repl==0.4.1
     # via celery
+cloudpickle==3.1.3
+    # via mlflow-skinny
 colorama==0.4.6
     # via
     #   build
@@ -96,10 +111,23 @@ colorama==0.4.6
     #   uvicorn
 configobj==5.0.9
     # via dvc
+contourpy==1.3.3 ; python_full_version < '3.12'
+    # via matplotlib
+contourpy==1.4.0 ; python_full_version >= '3.12'
+    # via matplotlib
 coverage==7.17.0
     # via pytest-cov
-cryptography==51.0.1
-    # via asyncssh
+cryptography==50.0.2
+    # via
+    #   asyncssh
+    #   google-auth
+    #   mlflow
+cycler==0.12.1
+    # via matplotlib
+databricks-sdk==0.172.0
+    # via
+    #   mlflow-skinny
+    #   mlflow-tracing
 dictdiffer==0.10.0
     # via dvc-data
 diskcache==5.6.3
@@ -108,6 +136,8 @@ distro==1.9.0
     # via
     #   dvc
     #   iterative-telemetry
+docker==7.2.0
+    # via mlflow
 dpath==2.2.0
     # via dvc
 dulwich==1.2.22
@@ -134,16 +164,26 @@ dvc-task==0.40.2
 entrypoints==0.4.2
     # via gto
 fastapi==0.136.3
-    # via -r requirements.txt
+    # via
+    #   -r requirements.txt
+    #   mlflow-skinny
 filelock==3.29.4
     # via
     #   huggingface-hub
     #   iterative-telemetry
     #   torch
+flask==3.1.3
+    # via
+    #   flask-cors
+    #   mlflow
+flask-cors==6.0.5
+    # via mlflow
 flatten-dict==0.6.0
     # via dvc
 flufl-lock==9.2.0
     # via dvc
+fonttools==4.69.1
+    # via matplotlib
 frozenlist==1.8.0
     # via
     #   aiohttp
@@ -168,11 +208,25 @@ funcy==2.1
 gitdb==4.0.12
     # via gitpython
 gitpython==3.2.1
-    # via scmrepo
+    # via
+    #   mlflow-skinny
+    #   scmrepo
+google-auth==2.63.3
+    # via databricks-sdk
 grandalf==0.8
     # via dvc
+graphene==3.4.3
+    # via mlflow
+graphql-core==3.2.14
+    # via
+    #   graphene
+    #   graphql-relay
+graphql-relay==3.2.0
+    # via graphene
 gto==1.10.1
     # via dvc
+gunicorn==26.2.0 ; sys_platform != 'win32'
+    # via mlflow
 h11==0.16.0
     # via
     #   httpcore
@@ -187,6 +241,8 @@ httpx==0.28.1
     # via
     #   -r requirements.txt
     #   huggingface-hub
+huey==3.5.4
+    # via mlflow
 huggingface-hub==1.33.0
     # via
     #   sentence-transformers
@@ -200,15 +256,20 @@ idna==3.18
     #   httpx
     #   requests
     #   yarl
+importlib-metadata==10.2.0
+    # via mlflow-skinny
 iniconfig==2.3.1
     # via pytest
 iterative-telemetry==0.0.10
     # via dvc
 itsdangerous==2.2.0
-    # via streamlit
+    # via
+    #   flask
+    #   streamlit
 jinja2==3.1.6
     # via
     #   altair
+    #   flask
     #   pydeck
     #   torch
 joblib==1.5.3
@@ -219,19 +280,37 @@ jsonschema==4.26.0
     # via altair
 jsonschema-specifications==2025.9.1
     # via jsonschema
+kiwisolver==1.5.1
+    # via matplotlib
 kombu==5.7.0
     # via
     #   celery
     #   dvc
     #   dvc-task
+lazy-importer==0.1.0 ; python_full_version < '3.15'
+    # via importlib-metadata
 librt==0.16.0 ; platform_python_implementation != 'PyPy'
     # via mypy
+mako==1.4.3
+    # via alembic
 markdown-it-py==4.2.0
     # via rich
 markupsafe==3.0.3
-    # via jinja2
+    # via
+    #   flask
+    #   jinja2
+    #   mako
+    #   werkzeug
+matplotlib==3.11.2
+    # via mlflow
 mdurl==0.1.2
     # via markdown-it-py
+mlflow==3.18.0
+    # via -r requirements-dev.txt
+mlflow-skinny==3.18.0
+    # via mlflow
+mlflow-tracing==3.18.0
+    # via mlflow
 mpmath==1.3.0
     # via sympy
 multidict==7.2.1
@@ -253,18 +332,38 @@ networkx==3.6.1
 numpy==2.4.6
     # via
     #   -r requirements.txt
+    #   contourpy
+    #   matplotlib
+    #   mlflow
     #   pandas
     #   pandas-stubs
     #   pydeck
     #   scikit-learn
     #   scipy
     #   sentence-transformers
+    #   skops
     #   streamlit
     #   transformers
 omegaconf==2.3.1
     # via
     #   dvc
     #   hydra-core
+opentelemetry-api==1.46.1
+    # via
+    #   mlflow-skinny
+    #   mlflow-tracing
+    #   opentelemetry-sdk
+    #   opentelemetry-semantic-conventions
+opentelemetry-proto==1.46.1
+    # via
+    #   mlflow-skinny
+    #   mlflow-tracing
+opentelemetry-sdk==1.46.1
+    # via
+    #   mlflow-skinny
+    #   mlflow-tracing
+opentelemetry-semantic-conventions==0.67b1
+    # via opentelemetry-sdk
 orjson==3.13.0 ; implementation_name == 'cpython'
     # via
     #   dvc-data
@@ -276,12 +375,17 @@ packaging==26.3
     #   dvc
     #   huggingface-hub
     #   hydra-core
+    #   matplotlib
+    #   mlflow-skinny
+    #   mlflow-tracing
     #   pytest
+    #   skops
     #   streamlit
     #   transformers
 pandas==3.0.6
     # via
     #   -r requirements.txt
+    #   mlflow
     #   streamlit
 pandas-stubs==3.1.0.261029
     # via -r requirements-dev.txt
@@ -291,13 +395,17 @@ pathspec==1.1.1
     #   mypy
     #   scmrepo
 pillow==12.2.0
-    # via streamlit
+    # via
+    #   matplotlib
+    #   streamlit
 platformdirs==4.14.9
     # via dvc
 pluggy==1.7.0
     # via
     #   pytest
     #   pytest-cov
+prettytable==3.19.0
+    # via skops
 prompt-toolkit==3.0.53
     # via click-repl
 propcache==0.5.4
@@ -305,7 +413,12 @@ propcache==0.5.4
     #   aiohttp
     #   yarl
 protobuf==7.35.1
-    # via streamlit
+    # via
+    #   databricks-sdk
+    #   mlflow-skinny
+    #   mlflow-tracing
+    #   opentelemetry-proto
+    #   streamlit
 psutil==7.2.2
     # via
     #   dvc
@@ -313,7 +426,12 @@ psutil==7.2.2
 pyarrow==26.0.0
     # via
     #   -r requirements.txt
+    #   mlflow
     #   streamlit
+pyasn1==0.6.5
+    # via pyasn1-modules
+pyasn1-modules==0.4.2
+    # via google-auth
 pycparser==3.12 ; implementation_name != 'PyPy'
     # via cffi
 pydantic==2.13.4
@@ -321,6 +439,8 @@ pydantic==2.13.4
     #   -r requirements.txt
     #   fastapi
     #   gto
+    #   mlflow-skinny
+    #   mlflow-tracing
     #   pydantic-settings
 pydantic-core==2.46.4
     # via pydantic
@@ -350,6 +470,7 @@ pyparsing==3.3.3
     # via
     #   dvc
     #   grandalf
+    #   matplotlib
     #   pydot
 pyproject-hooks==1.3.3
     # via build
@@ -362,20 +483,28 @@ pytest-cov==7.1.0
 python-dateutil==2.9.0.post0
     # via
     #   celery
+    #   graphene
+    #   matplotlib
     #   pandas
 python-dotenv==1.2.2
     # via
+    #   mlflow-skinny
     #   pydantic-settings
     #   uvicorn
 python-multipart==0.0.32
-    # via streamlit
+    # via
+    #   mlflow-skinny
+    #   streamlit
 pywin32==312 ; sys_platform == 'win32'
-    # via dvc-task
+    # via
+    #   docker
+    #   dvc-task
 pyyaml==6.0.3
     # via
     #   -r requirements.txt
     #   -r requirements-dev.txt
     #   huggingface-hub
+    #   mlflow-skinny
     #   omegaconf
     #   transformers
     #   uvicorn
@@ -387,9 +516,12 @@ regex==2026.5.9
     # via transformers
 requests==2.34.2
     # via
+    #   databricks-sdk
+    #   docker
     #   dvc
     #   dvc-studio-client
     #   iterative-telemetry
+    #   mlflow-skinny
     #   streamlit
 rich==15.0.0
     # via
@@ -411,12 +543,16 @@ safetensors==0.8.0
 scikit-learn==1.9.0
     # via
     #   -r requirements.txt
+    #   mlflow
     #   sentence-transformers
+    #   skops
 scipy==1.17.1
     # via
     #   -r requirements.txt
+    #   mlflow
     #   scikit-learn
     #   sentence-transformers
+    #   skops
 scmrepo==3.6.2
     # via
     #   dvc
@@ -439,13 +575,22 @@ shtab==1.14.1
     # via dvc
 six==1.17.0
     # via python-dateutil
+skops==0.16.0
+    # via mlflow
 smmap==5.0.3
     # via gitdb
+sqlalchemy==2.1.10
+    # via
+    #   alembic
+    #   mlflow
+sqlparse==0.6.1
+    # via mlflow-skinny
 sqltrie==0.12.0
     # via dvc-data
 starlette==1.3.1
     # via
     #   fastapi
+    #   mlflow-skinny
     #   streamlit
 streamlit==1.67.0
     # via -r requirements.txt
@@ -486,18 +631,25 @@ typing-extensions==4.15.0
     # via
     #   aiohttp
     #   aiosignal
+    #   alembic
     #   altair
     #   anyio
     #   asyncssh
     #   click-repl
     #   dulwich
     #   fastapi
+    #   graphene
     #   huggingface-hub
+    #   mlflow-skinny
     #   mypy
+    #   opentelemetry-api
+    #   opentelemetry-sdk
+    #   opentelemetry-semantic-conventions
     #   pydantic
     #   pydantic-core
     #   referencing
     #   sentence-transformers
+    #   sqlalchemy
     #   starlette
     #   streamlit
     #   torch
@@ -516,11 +668,14 @@ tzlocal==5.4.5
     # via celery
 urllib3==2.7.0
     # via
+    #   databricks-sdk
+    #   docker
     #   dulwich
     #   requests
 uvicorn==0.49.0
     # via
     #   -r requirements.txt
+    #   mlflow-skinny
     #   streamlit
 uvloop==0.23.0 ; platform_python_implementation != 'PyPy' and sys_platform != 'cygwin' and sys_platform != 'win32'
     # via uvicorn
@@ -533,17 +688,27 @@ voluptuous==0.16.0
     # via
     #   dvc
     #   dvc-studio-client
+waitress==3.0.2 ; sys_platform == 'win32'
+    # via mlflow
 watchdog==7.1.0 ; sys_platform != 'darwin'
     # via streamlit
 watchfiles==1.3.0
     # via uvicorn
 wcwidth==0.9.6
-    # via prompt-toolkit
+    # via
+    #   prettytable
+    #   prompt-toolkit
 websockets==16.1.1
     # via
     #   streamlit
     #   uvicorn
+werkzeug==3.1.9
+    # via
+    #   flask
+    #   flask-cors
 yarl==1.25.1
     # via aiohttp
 zc-lockfile==4.1
     # via dvc
+zipp==4.1.2
+    # via importlib-metadata

@@ -1,0 +1,18 @@
+{
+  "modele": "agent-support-info",
+  "version": "1",
+  "run_id": "ec440c3644b14ca8b0729f6de2105df9",
+  "promu_le": "2026-12-05T17:39:59+00:00",
+  "raison": "premier modèle qui respecte les seuils",
+  "empreinte_predictions": "f434e94a99c2",
+  "commit_git": "",
+  "dvc_donnees": "d1c6f9065a904ca6b1076e515591dbf8",
+  "dvc_modele": "3517435a06d7c3d7971a835d56e48cb0",
+  "params": {
+    "donnees.hors_sujet": "1500",
+    "modele.C": "1.0",
+    "modele.min_df": "2",
+    "modele.seuil": "0.5"
+  },
+  "f1_macro_validation": 0.917
+}

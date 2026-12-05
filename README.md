@@ -83,14 +83,14 @@ Le code est dans Git ; les données téléchargées (`data/raw`, 74 Mo) et le mo
 ```powershell
 dvc pull                     # après un git clone : données + modèle, sans rien télécharger ni entraîner
 dvc repro                    # refait seulement les étapes dont une dépendance a changé
-dvc dag                      # graphe : data/raw.dvc -> donnees -> entrainement -> validation, bilan
+dvc dag                      # graphe : data/raw.dvc -> donnees -> entrainement -> validation, bilan -> registre
 dvc metrics show             # métriques de toutes les étapes
 dvc push                     # après un nouveau modèle : l'envoyer au remote (puis git commit dvc.lock)
 ```
 
 | Fichier | Rôle |
 | --- | --- |
-| `dvc.yaml` | Les 4 étapes : commande, dépendances (données, code), paramètres, sorties, métriques |
+| `dvc.yaml` | Les 5 étapes : commande, dépendances (données, code), paramètres, sorties, métriques |
 | `params.yaml` | Paramètres : `donnees.hors_sujet`, `modele.C`, `modele.seuil`, `modele.min_df` |
 | `dvc.lock` | Empreintes exactes de chaque entrée et sortie du dernier `dvc repro` (dans Git) |
 | `data/raw.dvc` | Empreinte des données téléchargées (53 fichiers) |
@@ -115,6 +115,34 @@ dvc remote modify --local dagshub user <utilisateur>
 dvc remote modify --local dagshub password <jeton>   # --local : écrit dans .dvc/config.local, hors de Git
 dvc push
 ```
+
+## Suivi des modèles (MLflow)
+
+L'étape `registre` du pipeline (`python -m support_agent.registre enregistrer`) fait, à chaque `dvc repro` ou `dvc exp run` :
+
+1. un **run** MLflow (expérience `agent-support-info`) : paramètres de `params.yaml`, métriques (validation, test 20 %, bilan des conversations), fichiers de mesure, `params.yaml`, `dvc.lock`, et le modèle au format MLflow ;
+2. une **version** du modèle `agent-support-info` dans le registre, étiquetée : empreinte des prédictions, commit Git, empreintes DVC des données et du modèle ;
+3. la **vérification des seuils** : F1 ≥ 0,85 · top-1 ≥ 0,75 · top-3 ≥ 0,90 · au plus 1 cas critique manqué · 10 tickets corrects, aucun en trop. Sinon la commande échoue, donc `dvc repro` et la CI échouent ;
+4. la **comparaison avec le champion** (alias `champion`) :
+
+| Décision | Quand |
+| --- | --- |
+| `champion` | 1er modèle qui respecte les seuils, ou mêmes prédictions que `models/champion.json` |
+| `identique` | mêmes prédictions que le champion (empreinte des prédictions sur la validation) |
+| `challenger` | F1 de validation meilleur d'au moins 0,01 : alias `challenger`, à promouvoir à la main |
+| `moins_bon` | respecte les seuils sans faire mieux que le champion |
+| `rejete` | ne respecte pas les seuils |
+
+```powershell
+mlflow ui --backend-store-uri sqlite:///mlflow.db       # http://localhost:5000 : runs, métriques, versions, alias
+python -m support_agent.registre champion                # le champion (models/champion.json)
+python -m support_agent.registre promouvoir --version 4 --raison "F1 meilleur"   # l'ancien prend l'alias « precedent »
+```
+
+- Une version n'est promue que si elle respecte les seuils **et** si ses paramètres sont ceux de `params.yaml` : l'application (API, Docker, paquet, exécutable) sert toujours le modèle du pipeline. Pour adopter un challenger : `dvc exp apply <nom>`, `dvc repro`, puis `promouvoir`.
+- `models/champion.json` (dans Git) est la trace portable du champion ; `mlflow.db` et `mlartifacts/` restent sur chaque PC (ignorés par Git). Sur un autre PC ou dans la CI, une base neuve reconnaît le champion par ses prédictions (« modèle reproduit »).
+- Serveur partagé (DagsHub par exemple) : `MLFLOW_TRACKING_URI=https://dagshub.com/<utilisateur>/<depot>.mlflow` avec `MLFLOW_TRACKING_USERNAME` et `MLFLOW_TRACKING_PASSWORD`.
+- Recréer sa base locale après un `git clone` : `python -m support_agent.registre enregistrer` (15 s), puis `mlflow ui`.
 
 ## API et interface
 
@@ -339,6 +367,7 @@ Dernière mesure de départ (`jeu_validation.csv`, 120 messages) : F1 macro **0,
 | `docs/` | Cadrage (semaine 1), fiches de suivi, résultats des parties, captures du design (`docs/design/`) |
 | `Dockerfile`, `docker-compose.yml` | Image et services (api, ui, train) |
 | `dvc.yaml`, `params.yaml`, `dvc.lock`, `data/raw.dvc`, `.dvc/` | Pipeline et données versionnés (DVC) |
+| `support_agent/registre.py`, `models/champion.json` | Suivi MLflow, registre, seuils, promotion, champion |
 | `setup.py`, `MANIFEST.in`, `support_agent/cli.py` | Paquets `.whl` / `.tar.gz` et commandes `support-agent-*` |
 | `windows/`, `support_agent/lanceur.py` | Exécutable Windows : recette PyInstaller, icône, lanceur (API + interface + navigateur) |
 

@@ -83,7 +83,10 @@ jobs:
           key: donnees-brutes-${{ hashFiles('support_agent/datasets/**') }}
       - name: Données brutes versionnées par DVC (empreinte de cette copie)
         run: dvc add data/raw
-      - name: Pipeline DVC (données → entraînement → validation → bilan)
+      - name: Pipeline DVC (données → entraînement → validation → bilan → registre MLflow)
+        # l'étape « registre » échoue si le modèle ne respecte pas les seuils : la CI aussi
+        env:
+          MLFLOW_DISABLE_AGENT_HINT: "1"
         run: dvc repro
       - name: Enregistrement du cache des vecteurs
         if: steps.vecteurs.outputs.cache-hit != 'true'
@@ -96,8 +99,8 @@ jobs:
       - name: Pipeline à jour (sinon une étape n'a pas produit ce que dvc.lock annonce)
         shell: bash
         run: |
-          dvc status | tee statut.txt
-          grep -q "Data and pipelines are up to date" statut.txt
+          dvc status | tee "$RUNNER_TEMP/statut.txt"
+          grep -q "Data and pipelines are up to date" "$RUNNER_TEMP/statut.txt"
       - name: Prototype (critère de T3)
         run: python -m support_agent.predict "My VPN keeps disconnecting every 10 minutes"
       - name: Résultats dans l'onglet Summary (échec si un objectif tenu régresse)
@@ -115,7 +118,19 @@ jobs:
             echo "### Paramètres (params.yaml)"
             echo
             dvc params diff --all --md
+            echo
+            python -m support_agent.registre rapport
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Runs et registre MLflow téléchargeables (ouvrir avec « mlflow ui »)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlflow
+          path: |
+            mlflow.db
+            mlartifacts/
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Modèle et mesures téléchargeables
         if: always()
         uses: actions/upload-artifact@v4
@@ -125,6 +140,7 @@ jobs:
             models/support.joblib
             models/*.json
             data/processed/resume.json
+            dvc.lock
           if-no-files-found: ignore
           retention-days: 14
 

@@ -1,6 +1,6 @@
 {
   "jeu": "validation",
-  "date": "2026-12-05T16:20:33+00:00",
+  "date": "2026-12-05T17:39:45+00:00",
   "version": "0.15.0",
   "empreinte_jeu": "401b6ab6451e",
   "modele": {
@@ -196,7 +196,8 @@
       ]
     ]
   },
-  "temps_moyen_ms": 50.5,
+  "temps_moyen_ms": 13.9,
+  "empreinte_predictions": "f434e94a99c2",
   "erreurs": [
     {
       "text": "My H: drive disappeared from File Explorer",

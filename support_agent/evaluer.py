@@ -70,6 +70,16 @@ def tracer_lecture(lectures: list[dict[str, Any]], resultat: dict[str, Any],
                      newline="\n")
 
 
+def empreinte_predictions(preds: list[Prediction]) -> str:
+    """Empreinte de CE QUE LE MODÈLE RÉPOND (catégorie, confiance à 10⁻⁴, priorité, cas
+    critique, 1er article) : deux modèles qui répondent pareil ont la même empreinte, même
+    si leurs fichiers .joblib diffèrent (l'ordre interne des ensembles Python varie d'un
+    entraînement à l'autre). Sert à reconnaître le modèle champion (T20)."""
+    lignes = [f"{p.categorie}|{p.categorie_probable}|{p.confiance:.4f}|{p.priorite}|"
+              f"{int(p.critique)}|{p.articles[0]['id'] if p.articles else ''}" for p in preds]
+    return hashlib.sha256("\n".join(lignes).encode("utf-8")).hexdigest()[:12]
+
+
 def _taux(n: int, total: int) -> float | None:
     return round(n / total, 3) if total else None
 
@@ -143,6 +153,7 @@ def mesurer(modele: Modele, df: pd.DataFrame) -> dict[str, Any]:
                               "valeurs": confusion_matrix(attendu, probable,
                                                           labels=etiquettes).tolist()},
         "temps_moyen_ms": round(duree_ms, 1),
+        "empreinte_predictions": empreinte_predictions(preds),
         "erreurs": erreurs,
     }
 

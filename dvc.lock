@@ -99,16 +99,16 @@ stages:
       size: 14234760
     - path: support_agent/evaluer.py
       hash: md5
-      md5: ae909b7d4f7d7dad19c574a29497d0b1
-      size: 10513
+      md5: fd64fb84bf40483266927b9cefb401f7
+      size: 11260
     params:
       params.yaml:
         modele.seuil: 0.5
     outs:
     - path: models/eval_validation.json
       hash: md5
-      md5: 3b09815af8fc3c96eaf1eb74d3b365fb
-      size: 5605
+      md5: faa17b03712ca9dcdf883a92a1924953
+      size: 5648
   bilan:
     cmd: python -m support_agent.bilan_tickets
     deps:
@@ -144,3 +144,37 @@ stages:
       hash: md5
       md5: c501a13d422933542426505865ec7202
       size: 8094
+  registre:
+    cmd: python -m support_agent.registre enregistrer
+    deps:
+    - path: models/bilan_tickets.json
+      hash: md5
+      md5: c501a13d422933542426505865ec7202
+      size: 8094
+    - path: models/eval_validation.json
+      hash: md5
+      md5: faa17b03712ca9dcdf883a92a1924953
+      size: 5648
+    - path: models/metrics.json
+      hash: md5
+      md5: f3c837bc5d18bc0df018f5dd00fa0618
+      size: 1684
+    - path: models/support.joblib
+      hash: md5
+      md5: 3517435a06d7c3d7971a835d56e48cb0
+      size: 14234760
+    - path: support_agent/registre.py
+      hash: md5
+      md5: 78d0bc977ad6b85b76be90c62005fbde
+      size: 18647
+    params:
+      params.yaml:
+        donnees.hors_sujet: 1500
+        modele.C: 1.0
+        modele.min_df: 2
+        modele.seuil: 0.5
+    outs:
+    - path: models/registre.json
+      hash: md5
+      md5: 9175a9a39d50e314c5254a71ee198906
+      size: 677

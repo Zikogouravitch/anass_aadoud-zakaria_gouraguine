@@ -21,7 +21,7 @@ from support_agent.modele import Hyper
 
 DVC_YAML = yaml.safe_load((RACINE / "dvc.yaml").read_text(encoding="utf-8"))
 PARAMS = yaml.safe_load((RACINE / "params.yaml").read_text(encoding="utf-8"))
-ETAPES = ["donnees", "entrainement", "validation", "bilan"]
+ETAPES = ["donnees", "entrainement", "validation", "bilan", "registre"]  # registre : T20
 
 
 def _chemins(liste: list[Any]) -> list[str]:
@@ -78,8 +78,11 @@ def test_etapes_dans_l_ordre() -> None:
     assert "data/processed/entrainement.csv" in _chemins(etapes["donnees"]["outs"])
     assert "data/processed/entrainement.csv" in _chemins(etapes["entrainement"]["deps"])
     assert "models/support.joblib" in _chemins(etapes["entrainement"]["outs"])
-    for etape in ("validation", "bilan"):
+    for etape in ("validation", "bilan", "registre"):
         assert "models/support.joblib" in _chemins(etapes[etape]["deps"])
+    # le registre passe après les mesures qu'il enregistre
+    for mesure in ("models/eval_validation.json", "models/bilan_tickets.json"):
+        assert mesure in _chemins(etapes["registre"]["deps"])
 
 
 def _suivis_par_dvc() -> set[str]:

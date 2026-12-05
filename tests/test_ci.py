@@ -94,7 +94,7 @@ def test_job_modele(ci: dict[str, Any]) -> None:
     # T19 : le pipeline DVC (dvc.yaml) enchaîne construire → train → evaluer → bilan
     ordre = ["support_agent.datasets.construire", "dvc add data/raw", "dvc repro",
              "dvc status", "support_agent.predict", "support_agent.rapport_ci --verifier",
-             "dvc dag --md"]
+             "dvc dag --md", "support_agent.registre rapport"]
     positions = [run.index(commande) for commande in ordre]
     assert positions == sorted(positions)  # dans cet ordre
     assert "GITHUB_STEP_SUMMARY" in run  # résultats visibles dans l'onglet Summary
@@ -117,8 +117,9 @@ def test_caches_enregistres_juste_apres_les_telechargements(ci: dict[str, Any]) 
 
 def test_modele_telechargeable_et_utilise_par_docker(ci: dict[str, Any]) -> None:
     envoi = next(e for e in ci["jobs"]["modele"]["steps"]
-                 if "upload-artifact" in str(e.get("uses", "")))
-    assert envoi["with"]["name"] == "modele" and "models/support.joblib" in envoi["with"]["path"]
+                 if "upload-artifact" in str(e.get("uses", ""))
+                 and e["with"]["name"] == "modele")
+    assert "models/support.joblib" in envoi["with"]["path"]
     run = _commandes(ci["jobs"]["docker"])
     assert "docker compose cp modele-ci/models/support.joblib" in run
     assert '"modele_charge":true' in run and "KB-NET-01" in run
@@ -223,3 +224,16 @@ def test_notes_de_version(ci: dict[str, Any]) -> None:
     for section in ("### Ajouté", "### Installation", "### Résultats", "### Limites connues"):
         assert section in texte, section
     assert f"## {__version__}" in texte and __version__ in texte.split("### Installation")[1]
+
+
+def test_mlflow_dans_la_ci(ci: dict[str, Any]) -> None:
+    """T20 : le pipeline passe par le registre (seuils bloquants) ; base MLflow téléchargeable."""
+    import yaml
+
+    etapes = ci["jobs"]["modele"]["steps"]
+    pipeline = next(e for e in etapes if str(e.get("run", "")).strip() == "dvc repro")
+    assert "registre" in pipeline["name"]
+    dvc_yaml = yaml.safe_load((RACINE / "dvc.yaml").read_text(encoding="utf-8"))
+    assert dvc_yaml["stages"]["registre"]["cmd"] == "python -m support_agent.registre enregistrer"
+    envoi = next(e for e in etapes if e.get("with", {}).get("name") == "mlflow")
+    assert "mlflow.db" in envoi["with"]["path"] and envoi["if"] == "always()"

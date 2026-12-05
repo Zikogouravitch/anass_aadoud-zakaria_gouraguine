@@ -76,6 +76,46 @@ python -m support_agent.predict --json "The printer is offline"
 
 Méthode et choix mesurés : [`docs/modele.md`](docs/modele.md).
 
+## Données et pipeline versionnés (DVC)
+
+Le code est dans Git ; les données téléchargées (`data/raw`, 74 Mo) et le modèle (`models/support.joblib`) sont dans **DVC** : Git ne garde que leurs empreintes (`data/raw.dvc`, `dvc.lock`), les fichiers vont dans le remote.
+
+```powershell
+dvc pull                     # après un git clone : données + modèle, sans rien télécharger ni entraîner
+dvc repro                    # refait seulement les étapes dont une dépendance a changé
+dvc dag                      # graphe : data/raw.dvc -> donnees -> entrainement -> validation, bilan
+dvc metrics show             # métriques de toutes les étapes
+dvc push                     # après un nouveau modèle : l'envoyer au remote (puis git commit dvc.lock)
+```
+
+| Fichier | Rôle |
+| --- | --- |
+| `dvc.yaml` | Les 4 étapes : commande, dépendances (données, code), paramètres, sorties, métriques |
+| `params.yaml` | Paramètres : `donnees.hors_sujet`, `modele.C`, `modele.seuil`, `modele.min_df` |
+| `dvc.lock` | Empreintes exactes de chaque entrée et sortie du dernier `dvc repro` (dans Git) |
+| `data/raw.dvc` | Empreinte des données téléchargées (53 fichiers) |
+| `.dvc/config` | Remote par défaut `stockage` : le dossier `../agent-support-dvc`, à côté du dépôt |
+
+Le jeu indépendant n'est **jamais évalué** par le pipeline (seule l'étape `donnees` lit ses textes, pour les retirer de l'entraînement) : sa mesure reste unique et manuelle.
+
+**Expériences d'hyperparamètres** (sans modifier `params.yaml`) :
+
+```powershell
+dvc exp run -n c-0-5 -S modele.C=0.5
+dvc exp show --only-changed  # tableau : paramètres et métriques de chaque expérience
+dvc exp apply c-0-5          # garder une expérience (puis git commit)
+```
+
+**Remote partagé** entre les membres du binôme (le dossier local ne l'est pas) : par exemple DagsHub, gratuit :
+
+```powershell
+dvc remote add -d dagshub https://dagshub.com/<utilisateur>/<depot>.dvc
+dvc remote modify --local dagshub auth basic
+dvc remote modify --local dagshub user <utilisateur>
+dvc remote modify --local dagshub password <jeton>   # --local : écrit dans .dvc/config.local, hors de Git
+dvc push
+```
+
 ## API et interface
 
 ```powershell
@@ -298,6 +338,7 @@ Dernière mesure de départ (`jeu_validation.csv`, 120 messages) : F1 macro **0,
 | `tests/` | Tests pytest |
 | `docs/` | Cadrage (semaine 1), fiches de suivi, résultats des parties, captures du design (`docs/design/`) |
 | `Dockerfile`, `docker-compose.yml` | Image et services (api, ui, train) |
+| `dvc.yaml`, `params.yaml`, `dvc.lock`, `data/raw.dvc`, `.dvc/` | Pipeline et données versionnés (DVC) |
 | `setup.py`, `MANIFEST.in`, `support_agent/cli.py` | Paquets `.whl` / `.tar.gz` et commandes `support-agent-*` |
 | `windows/`, `support_agent/lanceur.py` | Exécutable Windows : recette PyInstaller, icône, lanceur (API + interface + navigateur) |
 

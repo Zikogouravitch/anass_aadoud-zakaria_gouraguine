@@ -14,7 +14,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from support_agent.config import EVAL, MODELS, get_settings
+from support_agent import parametres
+from support_agent.config import EVAL, MODELS
 from support_agent.conversation import Action, Conversation, Modele, Moteur
 from support_agent.modele import ModeleSupport
 from support_agent.tickets import Tickets
@@ -79,10 +80,11 @@ def main(argv: list[str] | None = None) -> None:
     args = p.parse_args(argv)
     modele = ModeleSupport.charger()
     modele.hyper = type(modele.hyper)(**{**modele.hyper.__dict__,
-                                         "seuil": get_settings().seuil_abstention})
+                                         "seuil": parametres.seuil(modele.hyper.seuil)})
     res = bilan(modele, charger_conversations())
     args.sortie.parent.mkdir(parents=True, exist_ok=True)
-    args.sortie.write_text(json.dumps(res, indent=2, ensure_ascii=False), encoding="utf-8")
+    args.sortie.write_text(json.dumps(res, indent=2, ensure_ascii=False), encoding="utf-8",
+                           newline="\n")
     for d in res["details"]:
         ok = "OK " if d["correct"] else "KO "
         print(f"{ok} {d['id']} {d['role']:28s} -> {d['etat_final']:17s} "

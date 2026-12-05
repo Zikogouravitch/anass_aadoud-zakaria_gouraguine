@@ -18,3 +18,10 @@ tickets
 tests
 docs
 *.md
+
+# DVC : cache (copie des données et des modèles) et fichiers du pipeline, inutiles dans l'image
+.dvc
+dvc.lock
+dvc.yaml
+params.yaml
+**/*.dvc

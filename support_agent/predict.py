@@ -9,7 +9,8 @@ from __future__ import annotations
 import argparse
 import json
 
-from support_agent.config import HORS_SUJET, INDETERMINE, get_settings
+from support_agent import parametres
+from support_agent.config import HORS_SUJET, INDETERMINE
 from support_agent.modele import ModeleSupport, Prediction
 
 
@@ -44,7 +45,7 @@ def main(argv: list[str] | None = None) -> None:
     args = parseur.parse_args(argv)
     modele = ModeleSupport.charger()
     modele.hyper = type(modele.hyper)(**{**modele.hyper.__dict__,
-                                         "seuil": get_settings().seuil_abstention})
+                                         "seuil": parametres.seuil(modele.hyper.seuil)})
     p = modele.predire(" ".join(args.texte))
     print(json.dumps(p.en_dict(), indent=2, ensure_ascii=False) if args.json else afficher(p))
 

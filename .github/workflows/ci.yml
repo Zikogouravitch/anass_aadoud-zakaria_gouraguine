@@ -72,7 +72,8 @@ jobs:
             ~/.cache/huggingface
           key: vecteurs-${{ hashFiles('support_agent/datasets/**', 'data/eval/**', 'data/sample/**') }}
           restore-keys: vecteurs-
-      - name: Construction des données (Tobi-Bueck, Super User, Stack Exchange, CLINC150)
+      - name: Téléchargements si le cache est vide (Tobi-Bueck, Super User, Stack Exchange, CLINC150)
+        if: steps.brutes.outputs.cache-hit != 'true'
         run: python -m support_agent.datasets.construire
       - name: Enregistrement du cache des téléchargements
         if: steps.brutes.outputs.cache-hit != 'true'
@@ -80,8 +81,10 @@ jobs:
         with:
           path: data/raw
           key: donnees-brutes-${{ hashFiles('support_agent/datasets/**') }}
-      - name: Entraînement (TF-IDF + MiniLM, LinearSVC calibré)
-        run: python -m support_agent.train
+      - name: Données brutes versionnées par DVC (empreinte de cette copie)
+        run: dvc add data/raw
+      - name: Pipeline DVC (données → entraînement → validation → bilan)
+        run: dvc repro
       - name: Enregistrement du cache des vecteurs
         if: steps.vecteurs.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
@@ -90,15 +93,29 @@ jobs:
             data/processed
             ~/.cache/huggingface
           key: vecteurs-${{ hashFiles('support_agent/datasets/**', 'data/eval/**', 'data/sample/**') }}
+      - name: Pipeline à jour (sinon une étape n'a pas produit ce que dvc.lock annonce)
+        shell: bash
+        run: |
+          dvc status | tee statut.txt
+          grep -q "Data and pipelines are up to date" statut.txt
       - name: Prototype (critère de T3)
         run: python -m support_agent.predict "My VPN keeps disconnecting every 10 minutes"
-      - name: Mesure sur la validation (T7)
-        run: python -m support_agent.evaluer validation
-      - name: Bilan des 30 conversations (T6)
-        run: python -m support_agent.bilan_tickets
       - name: Résultats dans l'onglet Summary (échec si un objectif tenu régresse)
         shell: bash
         run: python -m support_agent.rapport_ci --verifier | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Pipeline et paramètres dans l'onglet Summary (DVC)
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Pipeline DVC"
+            echo
+            dvc dag --md
+            echo
+            echo "### Paramètres (params.yaml)"
+            echo
+            dvc params diff --all --md
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Modèle et mesures téléchargeables
         if: always()
         uses: actions/upload-artifact@v4

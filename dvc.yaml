@@ -1,0 +1,67 @@
+# Pipeline reproductible (T19) : dvc repro  ·  graphe : dvc dag  ·  mesures : dvc metrics show
+# Chaque étape ne se relance que si une dépendance, un paramètre ou le code a changé.
+# Le jeu indépendant (data/eval/jeu_independant.csv) n'est JAMAIS évalué par ce pipeline :
+# seule l'étape « donnees » lit ses textes, pour les retirer de l'entraînement (anti-fuite).
+# Sa mesure est faite une seule fois, à la main : evaluer independant --final (T12).
+stages:
+  donnees:
+    cmd: python -m support_agent.datasets.construire --hors-sujet ${donnees.hors_sujet}
+    deps:
+      - data/raw
+      - support_agent/datasets
+      - data/eval/jeu_validation.csv
+      - data/eval/jeu_independant.csv   # lu seulement pour l'anti-fuite (textes retirés)
+      - data/eval/conversations.json
+    params:
+      - donnees.hors_sujet
+    outs:
+      - data/processed/entrainement.csv
+      - data/processed/resume.json      # chiffres de la construction (dvc pull le ramène)
+
+  entrainement:
+    cmd: python -m support_agent.train
+    deps:
+      - data/processed/entrainement.csv
+      - data/sample/base_connaissances.csv
+      - support_agent/train.py
+      - support_agent/modele.py
+      - support_agent/encodeur.py
+      - support_agent/kb.py
+      - support_agent/priorite.py
+      - support_agent/data.py
+    params:
+      - modele.C
+      - modele.seuil
+      - modele.min_df
+    outs:
+      - models/support.joblib
+    metrics:
+      - models/metrics.json:
+          cache: false
+
+  validation:
+    cmd: python -m support_agent.evaluer validation
+    deps:
+      - models/support.joblib
+      - data/eval/jeu_validation.csv
+      - support_agent/evaluer.py
+    params:
+      - modele.seuil
+    metrics:
+      - models/eval_validation.json:
+          cache: false
+
+  bilan:
+    cmd: python -m support_agent.bilan_tickets
+    deps:
+      - models/support.joblib
+      - data/eval/conversations.json
+      - support_agent/bilan_tickets.py
+      - support_agent/conversation.py
+      - support_agent/escalade.py
+      - support_agent/tickets.py
+    params:
+      - modele.seuil
+    metrics:
+      - models/bilan_tickets.json:
+          cache: false

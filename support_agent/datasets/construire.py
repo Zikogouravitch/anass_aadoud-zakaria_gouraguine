@@ -88,7 +88,7 @@ def construire(n_hors_sujet: int = 1500) -> dict[str, object]:
     df = df.sample(frac=1, random_state=GRAINE).reset_index(drop=True)
 
     PROCESSED.mkdir(parents=True, exist_ok=True)
-    df.to_csv(PROCESSED / "entrainement.csv", index=False)
+    df.to_csv(PROCESSED / "entrainement.csv", index=False, lineterminator="\n")
     resume: dict[str, object] = {
         "lignes_par_source_avant_fusion": brut,
         "apres_doublons": apres_doublons,
@@ -103,7 +103,7 @@ def construire(n_hors_sujet: int = 1500) -> dict[str, object]:
         .groupby("source")["n"].mean().round(1).to_dict(),
     }
     (PROCESSED / "resume.json").write_text(
-        json.dumps(resume, indent=2, ensure_ascii=False), encoding="utf-8"
+        json.dumps(resume, indent=2, ensure_ascii=False), encoding="utf-8", newline="\n"
     )
     return resume
 

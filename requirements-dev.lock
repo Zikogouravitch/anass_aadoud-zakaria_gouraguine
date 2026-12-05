@@ -3,59 +3,176 @@
 --index-url https://pypi.org/simple
 --extra-index-url https://download.pytorch.org/whl/cpu
 
+aiohappyeyeballs==2.7.1
+    # via aiohttp
+aiohttp==3.14.5
+    # via
+    #   aiohttp-retry
+    #   fsspec
+aiohttp-retry==2.9.1
+    # via
+    #   dvc-http
+    #   scmrepo
+aiosignal==1.4.0
+    # via aiohttp
 altair==6.3.0
     # via streamlit
+amqp==5.4.2
+    # via kombu
 annotated-doc==0.0.4
     # via
     #   fastapi
     #   typer
 annotated-types==0.7.0
     # via pydantic
+antlr4-python3-runtime==4.9.3
+    # via
+    #   hydra-core
+    #   omegaconf
 anyio==4.13.0
     # via
     #   httpx
     #   starlette
     #   streamlit
     #   watchfiles
+appdirs==1.4.4
+    # via iterative-telemetry
 ast-serialize==0.13.1
     # via mypy
+asyncssh==2.24.2
+    # via scmrepo
+atpublic==9.0.0
+    # via flufl-lock
 attrs==26.1.0
     # via
+    #   aiohttp
+    #   dvc
+    #   dvc-data
     #   jsonschema
     #   referencing
+    #   sqltrie
+billiard==4.3.2
+    # via celery
 build==1.6.1
     # via -r requirements-dev.txt
+celery==5.7.0
+    # via
+    #   dvc
+    #   dvc-task
 certifi==2026.10.23
     # via
     #   httpcore
     #   httpx
     #   requests
+cffi==2.1.1
+    # via
+    #   cryptography
+    #   pygit2
 charset-normalizer==3.4.7
     # via requests
 click==8.5.0
     # via
+    #   celery
+    #   click-didyoumean
+    #   click-plugins
+    #   click-repl
+    #   gto
     #   huggingface-hub
     #   streamlit
     #   typer
     #   uvicorn
-colorama==0.4.6 ; (os_name == 'nt' and sys_platform != 'darwin' and sys_platform != 'win32') or sys_platform == 'win32'
+click-didyoumean==0.3.1
+    # via celery
+click-plugins==1.1.1.2
+    # via celery
+click-repl==0.4.1
+    # via celery
+colorama==0.4.6
     # via
     #   build
+    #   dvc
     #   pytest
     #   tqdm
     #   uvicorn
+configobj==5.0.9
+    # via dvc
 coverage==7.17.0
     # via pytest-cov
+cryptography==51.0.1
+    # via asyncssh
+dictdiffer==0.10.0
+    # via dvc-data
+diskcache==5.6.3
+    # via dvc-data
+distro==1.9.0
+    # via
+    #   dvc
+    #   iterative-telemetry
+dpath==2.2.0
+    # via dvc
+dulwich==1.2.22
+    # via
+    #   dvc
+    #   dvc-studio-client
+    #   scmrepo
+dvc==3.67.1
+    # via -r requirements-dev.txt
+dvc-data==3.18.3
+    # via dvc
+dvc-http==2.32.0
+    # via dvc
+dvc-objects==5.3.1
+    # via
+    #   dvc
+    #   dvc-data
+dvc-render==1.0.2
+    # via dvc
+dvc-studio-client==0.24.0
+    # via dvc
+dvc-task==0.40.2
+    # via dvc
+entrypoints==0.4.2
+    # via gto
 fastapi==0.136.3
     # via -r requirements.txt
 filelock==3.29.4
     # via
     #   huggingface-hub
+    #   iterative-telemetry
     #   torch
+flatten-dict==0.6.0
+    # via dvc
+flufl-lock==9.2.0
+    # via dvc
+frozenlist==1.8.0
+    # via
+    #   aiohttp
+    #   aiosignal
 fsspec==2026.4.0
     # via
+    #   dvc
+    #   dvc-data
+    #   dvc-http
+    #   dvc-objects
     #   huggingface-hub
+    #   scmrepo
     #   torch
+funcy==2.1
+    # via
+    #   dvc
+    #   dvc-data
+    #   dvc-objects
+    #   dvc-task
+    #   gto
+    #   scmrepo
+gitdb==4.0.12
+    # via gitpython
+gitpython==3.2.1
+    # via scmrepo
+grandalf==0.8
+    # via dvc
+gto==1.10.1
+    # via dvc
 h11==0.16.0
     # via
     #   httpcore
@@ -75,13 +192,18 @@ huggingface-hub==1.33.0
     #   sentence-transformers
     #   tokenizers
     #   transformers
+hydra-core==1.3.8
+    # via dvc
 idna==3.18
     # via
     #   anyio
     #   httpx
     #   requests
+    #   yarl
 iniconfig==2.3.1
     # via pytest
+iterative-telemetry==0.0.10
+    # via dvc
 itsdangerous==2.2.0
     # via streamlit
 jinja2==3.1.6
@@ -97,6 +219,11 @@ jsonschema==4.26.0
     # via altair
 jsonschema-specifications==2025.9.1
     # via jsonschema
+kombu==5.7.0
+    # via
+    #   celery
+    #   dvc
+    #   dvc-task
 librt==0.16.0 ; platform_python_implementation != 'PyPy'
     # via mypy
 markdown-it-py==4.2.0
@@ -107,6 +234,10 @@ mdurl==0.1.2
     # via markdown-it-py
 mpmath==1.3.0
     # via sympy
+multidict==7.2.1
+    # via
+    #   aiohttp
+    #   yarl
 mypy==2.3.1
     # via -r requirements-dev.txt
 mypy-extensions==1.1.0
@@ -116,7 +247,9 @@ narwhals==2.22.1
     #   altair
     #   scikit-learn
 networkx==3.6.1
-    # via torch
+    # via
+    #   dvc
+    #   torch
 numpy==2.4.6
     # via
     #   -r requirements.txt
@@ -128,11 +261,21 @@ numpy==2.4.6
     #   sentence-transformers
     #   streamlit
     #   transformers
+omegaconf==2.3.1
+    # via
+    #   dvc
+    #   hydra-core
+orjson==3.13.0 ; implementation_name == 'cpython'
+    # via
+    #   dvc-data
+    #   sqltrie
 packaging==26.3
     # via
     #   altair
     #   build
+    #   dvc
     #   huggingface-hub
+    #   hydra-core
     #   pytest
     #   streamlit
     #   transformers
@@ -143,36 +286,71 @@ pandas==3.0.6
 pandas-stubs==3.1.0.261029
     # via -r requirements-dev.txt
 pathspec==1.1.1
-    # via mypy
+    # via
+    #   dvc
+    #   mypy
+    #   scmrepo
 pillow==12.2.0
     # via streamlit
+platformdirs==4.14.9
+    # via dvc
 pluggy==1.7.0
     # via
     #   pytest
     #   pytest-cov
+prompt-toolkit==3.0.53
+    # via click-repl
+propcache==0.5.4
+    # via
+    #   aiohttp
+    #   yarl
 protobuf==7.35.1
     # via streamlit
+psutil==7.2.2
+    # via
+    #   dvc
+    #   flufl-lock
 pyarrow==26.0.0
     # via
     #   -r requirements.txt
     #   streamlit
+pycparser==3.12 ; implementation_name != 'PyPy'
+    # via cffi
 pydantic==2.13.4
     # via
     #   -r requirements.txt
     #   fastapi
+    #   gto
     #   pydantic-settings
 pydantic-core==2.46.4
     # via pydantic
 pydantic-settings==2.15.0
-    # via -r requirements.txt
+    # via
+    #   -r requirements.txt
+    #   gto
 pydeck==0.9.3
     # via streamlit
+pydot==4.0.1
+    # via dvc
+pygit2==1.21.0
+    # via scmrepo
 pygments==2.20.0
     # via
     #   pytest
     #   rich
+pygtrie==2.6.2
+    # via
+    #   dvc
+    #   dvc-data
+    #   scmrepo
+    #   sqltrie
 pyjwt==2.15.1
     # via -r requirements.txt
+pyparsing==3.3.3
+    # via
+    #   dvc
+    #   grandalf
+    #   pydot
 pyproject-hooks==1.3.3
     # via build
 pytest==9.2.0
@@ -182,17 +360,23 @@ pytest==9.2.0
 pytest-cov==7.1.0
     # via -r requirements-dev.txt
 python-dateutil==2.9.0.post0
-    # via pandas
+    # via
+    #   celery
+    #   pandas
 python-dotenv==1.2.2
     # via
     #   pydantic-settings
     #   uvicorn
 python-multipart==0.0.32
     # via streamlit
+pywin32==312 ; sys_platform == 'win32'
+    # via dvc-task
 pyyaml==6.0.3
     # via
+    #   -r requirements.txt
     #   -r requirements-dev.txt
     #   huggingface-hub
+    #   omegaconf
     #   transformers
     #   uvicorn
 referencing==0.37.0
@@ -202,13 +386,24 @@ referencing==0.37.0
 regex==2026.5.9
     # via transformers
 requests==2.34.2
-    # via streamlit
+    # via
+    #   dvc
+    #   dvc-studio-client
+    #   iterative-telemetry
+    #   streamlit
 rich==15.0.0
-    # via typer
+    # via
+    #   dvc
+    #   gto
+    #   typer
 rpds-py==2026.6.3
     # via
     #   jsonschema
     #   referencing
+ruamel-yaml==0.19.1
+    # via
+    #   dvc
+    #   gto
 ruff==0.16.9
     # via -r requirements-dev.txt
 safetensors==0.8.0
@@ -222,6 +417,12 @@ scipy==1.17.1
     #   -r requirements.txt
     #   scikit-learn
     #   sentence-transformers
+scmrepo==3.6.2
+    # via
+    #   dvc
+    #   gto
+semver==3.2.0
+    # via gto
 sentence-transformers==5.5.1
     # via -r requirements.txt
 setuptools==81.0.0
@@ -230,8 +431,18 @@ setuptools==81.0.0
     #   torch
 shellingham==1.5.4
     # via typer
+shortuuid==1.0.13
+    # via
+    #   dvc
+    #   dvc-task
+shtab==1.14.1
+    # via dvc
 six==1.17.0
     # via python-dateutil
+smmap==5.0.3
+    # via gitdb
+sqltrie==0.12.0
+    # via dvc-data
 starlette==1.3.1
     # via
     #   fastapi
@@ -240,10 +451,16 @@ streamlit==1.67.0
     # via -r requirements.txt
 sympy==1.14.0
     # via torch
+tabulate==0.10.0
+    # via
+    #   dvc
+    #   gto
 threadpoolctl==3.6.0
     # via scikit-learn
 tokenizers==0.22.2
     # via transformers
+tomlkit==0.15.3
+    # via dvc
 torch==2.14.1 ; sys_platform == 'darwin'
     # via
     #   -r requirements.txt
@@ -254,7 +471,11 @@ torch==2.14.1+cpu ; sys_platform != 'darwin'
     #   sentence-transformers
 tqdm==4.68.2
     # via
+    #   dvc
+    #   dvc-data
+    #   fsspec
     #   huggingface-hub
+    #   scmrepo
     #   sentence-transformers
     #   transformers
 transformers==5.12.0
@@ -263,8 +484,13 @@ typer==0.25.1
     # via transformers
 typing-extensions==4.15.0
     # via
+    #   aiohttp
+    #   aiosignal
     #   altair
     #   anyio
+    #   asyncssh
+    #   click-repl
+    #   dulwich
     #   fastapi
     #   huggingface-hub
     #   mypy
@@ -282,20 +508,42 @@ typing-inspection==0.4.2
     #   pydantic
     #   pydantic-settings
 tzdata==2026.4 ; sys_platform == 'emscripten' or sys_platform == 'win32'
-    # via pandas
+    # via
+    #   kombu
+    #   pandas
+    #   tzlocal
+tzlocal==5.4.5
+    # via celery
 urllib3==2.7.0
-    # via requests
+    # via
+    #   dulwich
+    #   requests
 uvicorn==0.49.0
     # via
     #   -r requirements.txt
     #   streamlit
 uvloop==0.23.0 ; platform_python_implementation != 'PyPy' and sys_platform != 'cygwin' and sys_platform != 'win32'
     # via uvicorn
+vine==5.1.0
+    # via
+    #   amqp
+    #   celery
+    #   kombu
+voluptuous==0.16.0
+    # via
+    #   dvc
+    #   dvc-studio-client
 watchdog==7.1.0 ; sys_platform != 'darwin'
     # via streamlit
 watchfiles==1.3.0
     # via uvicorn
+wcwidth==0.9.6
+    # via prompt-toolkit
 websockets==16.1.1
     # via
     #   streamlit
     #   uvicorn
+yarl==1.25.1
+    # via aiohttp
+zc-lockfile==4.1
+    # via dvc

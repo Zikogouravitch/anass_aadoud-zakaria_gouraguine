@@ -7,3 +7,4 @@ pandas-stubs
 pyyaml>=6  # lecture de docker-compose.yml dans les tests
 build>=1.2  # construction du .whl et du .tar.gz (T16)
 setuptools>=68  # backend de construction, aussi sans isolation (test du paquet)
+dvc>=3.50  # versionnage des données et pipeline reproductible (T19)

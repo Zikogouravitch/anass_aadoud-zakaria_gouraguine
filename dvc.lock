@@ -1,0 +1,146 @@
+schema: '2.0'
+stages:
+  donnees:
+    cmd: python -m support_agent.datasets.construire --hors-sujet 1500
+    deps:
+    - path: data/eval/conversations.json
+      hash: md5
+      md5: fa74ce0956586bbd2215d44c2fa81a6e
+      size: 7272
+    - path: data/eval/jeu_independant.csv
+      hash: md5
+      md5: 2638f5653296c3485f8e4db439e2f98b
+      size: 9447
+    - path: data/eval/jeu_validation.csv
+      hash: md5
+      md5: 9916949c8091981f8b56f0c3684c3227
+      size: 9119
+    - path: data/raw
+      hash: md5
+      md5: d80d1c5f4b63a96814b44d77d7fa31ea.dir
+      size: 73781008
+      nfiles: 53
+    - path: support_agent/datasets
+      hash: md5
+      md5: a89f6330652b2734d4da619e58512524.dir
+      size: 21006
+      nfiles: 7
+    params:
+      params.yaml:
+        donnees.hors_sujet: 1500
+    outs:
+    - path: data/processed/entrainement.csv
+      hash: md5
+      md5: d1c6f9065a904ca6b1076e515591dbf8
+      size: 2902296
+    - path: data/processed/resume.json
+      hash: md5
+      md5: 7ced7fb03bc78c79f28ca90f11c3686f
+      size: 1214
+  entrainement:
+    cmd: python -m support_agent.train
+    deps:
+    - path: data/processed/entrainement.csv
+      hash: md5
+      md5: d1c6f9065a904ca6b1076e515591dbf8
+      size: 2902296
+    - path: data/sample/base_connaissances.csv
+      hash: md5
+      md5: 8ec6c1ed6421dee0f29bb60c8c1f3196
+      size: 31816
+    - path: support_agent/data.py
+      hash: md5
+      md5: fd4e92b5482cc1af78a6f6befe18cf2b
+      size: 3639
+    - path: support_agent/encodeur.py
+      hash: md5
+      md5: 44ac42b5b189629514c89336d724a93c
+      size: 1414
+    - path: support_agent/kb.py
+      hash: md5
+      md5: 7d75e1db1161c0ccd63c30a942b06056
+      size: 2705
+    - path: support_agent/modele.py
+      hash: md5
+      md5: aff15609bbf3bea9f076bf472c360567
+      size: 14851
+    - path: support_agent/priorite.py
+      hash: md5
+      md5: 1c18b2aac80f8cf04ff5818300a583b6
+      size: 1618
+    - path: support_agent/train.py
+      hash: md5
+      md5: 6523e918ead7972190f86229107ad362
+      size: 5142
+    params:
+      params.yaml:
+        modele.C: 1.0
+        modele.min_df: 2
+        modele.seuil: 0.5
+    outs:
+    - path: models/metrics.json
+      hash: md5
+      md5: f3c837bc5d18bc0df018f5dd00fa0618
+      size: 1684
+    - path: models/support.joblib
+      hash: md5
+      md5: 3517435a06d7c3d7971a835d56e48cb0
+      size: 14234760
+  validation:
+    cmd: python -m support_agent.evaluer validation
+    deps:
+    - path: data/eval/jeu_validation.csv
+      hash: md5
+      md5: 9916949c8091981f8b56f0c3684c3227
+      size: 9119
+    - path: models/support.joblib
+      hash: md5
+      md5: 3517435a06d7c3d7971a835d56e48cb0
+      size: 14234760
+    - path: support_agent/evaluer.py
+      hash: md5
+      md5: ae909b7d4f7d7dad19c574a29497d0b1
+      size: 10513
+    params:
+      params.yaml:
+        modele.seuil: 0.5
+    outs:
+    - path: models/eval_validation.json
+      hash: md5
+      md5: 3b09815af8fc3c96eaf1eb74d3b365fb
+      size: 5605
+  bilan:
+    cmd: python -m support_agent.bilan_tickets
+    deps:
+    - path: data/eval/conversations.json
+      hash: md5
+      md5: fa74ce0956586bbd2215d44c2fa81a6e
+      size: 7272
+    - path: models/support.joblib
+      hash: md5
+      md5: 3517435a06d7c3d7971a835d56e48cb0
+      size: 14234760
+    - path: support_agent/bilan_tickets.py
+      hash: md5
+      md5: a765a13af0155d36aec668978ceb9f4b
+      size: 4373
+    - path: support_agent/conversation.py
+      hash: md5
+      md5: 2833fae7f863bc048b909f0f6e6e645d
+      size: 18020
+    - path: support_agent/escalade.py
+      hash: md5
+      md5: 65d207f4862a3a732336d063809eb9b9
+      size: 3116
+    - path: support_agent/tickets.py
+      hash: md5
+      md5: 8bc184cb39319e83d287cb4527eb5ebd
+      size: 5080
+    params:
+      params.yaml:
+        modele.seuil: 0.5
+    outs:
+    - path: models/bilan_tickets.json
+      hash: md5
+      md5: c501a13d422933542426505865ec7202
+      size: 8094

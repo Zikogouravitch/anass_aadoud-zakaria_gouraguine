@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0",
+  "version": "0.15.0",
   "lignes": 10721,
   "hyper": {
     "C": 1.0,
@@ -77,5 +77,5 @@
     },
     "abstention": 0.06
   },
-  "duree_s": 141.1
+  "duree_s": 274.7
 }

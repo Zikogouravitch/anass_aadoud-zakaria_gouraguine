@@ -1,0 +1,6 @@
+[core]
+    remote = stockage
+# Remote par défaut : un dossier à côté du dépôt (aucun compte nécessaire).
+# Pour un remote partagé (DagsHub, Google Drive, S3), voir README, section « DVC ».
+['remote "stockage"']
+    url = ../../agent-support-dvc

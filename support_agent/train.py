@@ -21,8 +21,8 @@ import pandas as pd
 from sklearn.metrics import accuracy_score, classification_report, f1_score
 from sklearn.model_selection import train_test_split
 
-from support_agent import __version__
-from support_agent.config import MODELS, PROCESSED, get_settings, remplacer_atomiquement
+from support_agent import __version__, parametres
+from support_agent.config import MODELS, PROCESSED, remplacer_atomiquement
 from support_agent.encodeur import Encodeur
 from support_agent.modele import CHEMIN_MODELE, Hyper, ModeleSupport
 
@@ -62,7 +62,7 @@ def entrainer(
     df: pd.DataFrame, encodeur: Encodeur | None = None, rapide: bool = False,
     hyper: Hyper | None = None, chemin: Path = CHEMIN_MODELE, cache: Path = PROCESSED,
 ) -> dict[str, Any]:
-    hyper = hyper or Hyper(seuil=get_settings().seuil_abstention)
+    hyper = hyper or parametres.hyper()  # params.yaml (T19)
     modele = ModeleSupport(hyper)
     enc = encodeur or modele.encodeur
     debut = time.perf_counter()
@@ -88,7 +88,7 @@ def entrainer(
     metriques["duree_s"] = round(time.perf_counter() - debut, 1)
     texte = json.dumps(metriques, indent=2, ensure_ascii=False)
     remplacer_atomiquement(chemin.parent / "metrics.json",
-                           lambda tmp: tmp.write_text(texte, encoding="utf-8"))
+                           lambda tmp: tmp.write_text(texte, encoding="utf-8", newline="\n"))
     return metriques
 
 

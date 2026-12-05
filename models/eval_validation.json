@@ -1,11 +1,11 @@
 {
   "jeu": "validation",
-  "date": "2026-11-20T22:36:52+00:00",
-  "version": "0.1.0",
+  "date": "2026-12-05T16:20:33+00:00",
+  "version": "0.15.0",
   "empreinte_jeu": "401b6ab6451e",
   "modele": {
     "fichier": "support.joblib",
-    "empreinte": "9938e148dc6d",
+    "empreinte": "db184cc602fd",
     "hyper": {
       "C": 1.0,
       "seuil": 0.5,
@@ -196,7 +196,7 @@
       ]
     ]
   },
-  "temps_moyen_ms": 13.7,
+  "temps_moyen_ms": 50.5,
   "erreurs": [
     {
       "text": "My H: drive disappeared from File Explorer",

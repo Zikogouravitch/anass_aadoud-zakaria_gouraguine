@@ -1,0 +1,4 @@
+# Fichiers ignorés par DVC (même syntaxe que .gitignore)
+**/__pycache__
+*.pyc
+.venv

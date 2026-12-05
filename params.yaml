@@ -1,0 +1,8 @@
+# Paramètres du pipeline DVC (T19) : lus par `dvc repro` et par le code (support_agent/parametres.py).
+# Pour une expérience sans modifier ce fichier : dvc exp run -S modele.C=0.5
+donnees:
+  hors_sujet: 1500   # exemples CLINC150 gardés pour la classe hors sujet
+modele:
+  C: 1.0             # régularisation du LinearSVC
+  seuil: 0.5         # confiance minimale, sinon INDETERMINE (choisi sur la validation)
+  min_df: 2          # fréquence minimale d'un terme (TF-IDF mots et caractères)

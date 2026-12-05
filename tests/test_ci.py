@@ -91,9 +91,10 @@ def test_job_modele(ci: dict[str, Any]) -> None:
     job = ci["jobs"]["modele"]
     assert job["needs"] == "tests"
     run = _commandes(job)
-    ordre = ["support_agent.datasets.construire", "support_agent.train",
-             "support_agent.predict", "support_agent.evaluer validation",
-             "support_agent.bilan_tickets", "support_agent.rapport_ci --verifier"]
+    # T19 : le pipeline DVC (dvc.yaml) enchaîne construire → train → evaluer → bilan
+    ordre = ["support_agent.datasets.construire", "dvc add data/raw", "dvc repro",
+             "dvc status", "support_agent.predict", "support_agent.rapport_ci --verifier",
+             "dvc dag --md"]
     positions = [run.index(commande) for commande in ordre]
     assert positions == sorted(positions)  # dans cet ordre
     assert "GITHUB_STEP_SUMMARY" in run  # résultats visibles dans l'onglet Summary
@@ -106,9 +107,10 @@ def test_caches_enregistres_juste_apres_les_telechargements(ci: dict[str, Any]) 
     etapes = ci["jobs"]["modele"]["steps"]
     noms = [str(e.get("uses", "")) + str(e.get("run", "")) for e in etapes]
     construire = next(i for i, n in enumerate(noms) if "datasets.construire" in n)
-    entrainer = next(i for i, n in enumerate(noms) if "support_agent.train" in n)
+    entrainer = next(i for i, n in enumerate(noms) if n.strip() == "dvc repro")
     assert "actions/cache/save" in noms[construire + 1]  # avant l'entraînement
     assert construire + 1 < entrainer
+    assert etapes[construire]["if"] == "steps.brutes.outputs.cache-hit != 'true'"
     sauvegarde = etapes[construire + 1]
     assert sauvegarde["with"]["path"] == "data/raw"
 

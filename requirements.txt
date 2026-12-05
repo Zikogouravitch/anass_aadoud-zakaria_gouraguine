@@ -16,3 +16,4 @@ uvicorn[standard]>=0.30
 httpx>=0.27
 PyJWT>=2.8  # jetons d'authentification (T15)
 streamlit>=1.50
+pyyaml>=6  # lecture de params.yaml (paramètres du pipeline DVC, T19)

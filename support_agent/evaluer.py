@@ -25,8 +25,8 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import classification_report, confusion_matrix, f1_score
 
-from support_agent import __version__
-from support_agent.config import ETIQUETTES, EVAL, HORS_SUJET, INDETERMINE, MODELS, get_settings
+from support_agent import __version__, parametres
+from support_agent.config import ETIQUETTES, EVAL, HORS_SUJET, INDETERMINE, MODELS
 from support_agent.data import charger_jeu_eval
 from support_agent.modele import CHEMIN_MODELE, ModeleSupport, Prediction
 
@@ -66,7 +66,8 @@ def tracer_lecture(lectures: list[dict[str, Any]], resultat: dict[str, Any],
     lectures.append({"date": resultat["date"], "f1_macro": resultat["f1_macro"],
                      "empreinte_jeu": resultat["empreinte_jeu"]})
     trace.parent.mkdir(parents=True, exist_ok=True)
-    trace.write_text(json.dumps(lectures, indent=2, ensure_ascii=False), encoding="utf-8")
+    trace.write_text(json.dumps(lectures, indent=2, ensure_ascii=False), encoding="utf-8",
+                     newline="\n")
 
 
 def _taux(n: int, total: int) -> float | None:
@@ -162,7 +163,7 @@ def evaluer(modele: Modele, jeu: str, final: bool = False, relire: bool = False,
         tracer_lecture(lectures, resultat, trace)
     sortie.mkdir(parents=True, exist_ok=True)
     (sortie / f"eval_{jeu}.json").write_text(
-        json.dumps(resultat, indent=2, ensure_ascii=False), encoding="utf-8")
+        json.dumps(resultat, indent=2, ensure_ascii=False), encoding="utf-8", newline="\n")
     return resultat
 
 
@@ -202,7 +203,7 @@ def main(argv: list[str] | None = None) -> None:
     args = p.parse_args(argv)
     modele = ModeleSupport.charger()
     modele.hyper = type(modele.hyper)(**{**modele.hyper.__dict__,
-                                         "seuil": get_settings().seuil_abstention})
+                                         "seuil": parametres.seuil(modele.hyper.seuil)})
     infos = {"fichier": str(CHEMIN_MODELE.name), "empreinte": empreinte(CHEMIN_MODELE),
              "hyper": modele.hyper.__dict__}
     modele.predire("warm up: my VPN does not connect")  # charge MiniLM hors chronomètre

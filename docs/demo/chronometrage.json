@@ -1,0 +1,100 @@
+{
+  "etapes": [
+    {
+      "etape": "1. Connexion employé",
+      "duree_s": 9.3,
+      "verifs": {
+        "chat": true
+      }
+    },
+    {
+      "etape": "2. VPN : solution 1",
+      "duree_s": 3.6,
+      "verifs": {
+        "article": true,
+        "categorie": true
+      }
+    },
+    {
+      "etape": "3. Not solved : solution 2",
+      "duree_s": 3.1,
+      "verifs": {
+        "article": true
+      }
+    },
+    {
+      "etape": "4. Not solved : brouillon de ticket",
+      "duree_s": 3.1,
+      "verifs": {
+        "brouillon": true
+      }
+    },
+    {
+      "etape": "5. Create ticket",
+      "duree_s": 3.1,
+      "verifs": {
+        "ticket": true
+      }
+    },
+    {
+      "etape": "6. Track this ticket",
+      "duree_s": 3.6,
+      "verifs": {
+        "statut": true,
+        "equipe": true
+      }
+    },
+    {
+      "etape": "7. Cas critique (phishing)",
+      "duree_s": 3.6,
+      "verifs": {
+        "critique": true,
+        "brouillon": true
+      }
+    },
+    {
+      "etape": "8. Create ticket (critique)",
+      "duree_s": 3.1,
+      "verifs": {
+        "ticket": true
+      }
+    },
+    {
+      "etape": "9. Hors sujet",
+      "duree_s": 3.6,
+      "verifs": {
+        "refus": true
+      }
+    },
+    {
+      "etape": "10. Connexion technicien",
+      "duree_s": 6.3,
+      "verifs": {
+        "pages": true
+      }
+    },
+    {
+      "etape": "11. Fichier de 120 tickets trié",
+      "duree_s": 10.7,
+      "verifs": {
+        "critiques": true,
+        "lignes": true
+      }
+    },
+    {
+      "etape": "12. Statistics",
+      "duree_s": 5.6,
+      "verifs": {
+        "tickets": true
+      }
+    },
+    {
+      "etape": "13. Dark mode",
+      "duree_s": 2.6,
+      "verifs": {
+        "bouton_clair": true
+      }
+    }
+  ],
+  "total_s": 70
+}

@@ -4,7 +4,28 @@ Agent de support informatique de premier niveau : l'employé décrit son inciden
 
 - **Sujet** : n° 9 du catalogue, *Agent de support informatique*
 - **Membres** : Aadoud Anass (`anass0031`, coordinateur) · Gouraguine Zakaria (`Zikogouravitch`)
-- **Dossier de cadrage** : [`docs/semaine1/`](docs/semaine1/README.md) · **Fiche de suivi** : [`docs/suivi/`](docs/suivi/)
+- **Version** : 1.0.0 (code gelé) · **Compte rendu** : [`docs/RAPPORT.md`](docs/RAPPORT.md) · **Démonstration** : [`docs/DEMO.md`](docs/DEMO.md)
+- **Dossier de cadrage** : [`docs/semaine1/`](docs/semaine1/README.md) · **Fiche de suivi** : [`docs/suivi/`](docs/suivi/) · **Résultats par partie** : `docs/RESULTS_PartieNN_Tx.md`
+
+## Démarrage rapide
+
+Tout est dans la Release GitHub **v1.0.0** (onglet *Releases* du dépôt).
+
+| Je veux… | Comment | Détails |
+| --- | --- | --- |
+| L'essayer sur Windows, sans rien installer | décompresser `SupportAgent-1.0.0-windows.zip`, double clic sur `SupportAgent.exe` | [Exécutable Windows](#exécutable-windows-exe-sans-python) |
+| L'installer avec Python | `pip install support_agent-1.0.0-py3-none-any.whl --extra-index-url https://download.pytorch.org/whl/cpu` | [Paquet](#installer-le-paquet-whl-sans-docker-ni-sources) |
+| Le lancer en conteneurs | `python -m support_agent.gestion_secrets creer` puis `docker compose up --build` | [Docker](#avec-docker) |
+| Reproduire le modèle | `dvc repro` (données, entraînement, validation, registre MLflow) | [DVC](#données-et-pipeline-versionnés-dvc) |
+| Travailler sur le code | installation ci-dessous | [Installation](#installation) |
+
+| Mesure finale (126 messages jamais vus, lus une seule fois) | Résultat | Objectif |
+| --- | --- | --- |
+| F1 macro | 0,82 | ≥ 0,85 ✗ |
+| Bon article en top-1 / top-3 | 0,812 / 0,973 | ≥ 0,75 / ≥ 0,90 ✔ |
+| Cas critiques manqués | 6 / 32 | ≤ 1 ✗ |
+
+Elle vaut pour le modèle champion du registre MLflow (mêmes prédictions). Détail, causes et suite : [`docs/RAPPORT.md`](docs/RAPPORT.md) § 6.
 
 ## Installation
 
@@ -225,7 +246,7 @@ Le `.whl` et le `.tar.gz` sont joints à chaque Release GitHub (onglet **Release
 
 ```powershell
 python -m venv agent ; .\agent\Scripts\activate          # Python 3.11 ou plus
-pip install support_agent-0.15.0-py3-none-any.whl --extra-index-url https://download.pytorch.org/whl/cpu
+pip install support_agent-1.0.0-py3-none-any.whl --extra-index-url https://download.pytorch.org/whl/cpu
 support-agent-comptes demo        # comptes de démo (mots de passe affichés une fois)
 support-agent-train               # 1re fois : données + modèle (~5 min, internet)
 support-agent-api                 # API : http://127.0.0.1:8000/docs
@@ -242,16 +263,16 @@ support-agent-ui                  # interface : http://localhost:8501 (autre ter
 - Le paquet contient le code, la base de connaissances, les jeux d'évaluation et le thème. Il ne contient **ni le modèle** (14 Mo, produit par `support-agent-train`) **ni les tests**.
 - Ce qui s'écrit (modèle, données téléchargées, tickets, comptes, `.env`) va dans `~/.support_agent` (Windows : `C:\Users\<nom>\.support_agent`), ou dans le dossier `SUPPORT_AGENT_HOME`.
 - Depuis les sources (dépôt, Docker), rien ne change : tout reste dans le dossier du projet.
-- La version vient de `support_agent/__init__.py` (`0.15.0`) ; une Release se publie en poussant le tag correspondant :
+- La version vient de `support_agent/__init__.py` (`1.0.0`) ; une Release se publie en poussant le tag correspondant :
 
 ```powershell
-git tag v0.15.0
-git push origin v0.15.0           # la CI teste tout, puis publie la Release
+git tag v1.0.0
+git push origin v1.0.0            # la CI teste tout, puis publie la Release
 ```
 
 ## Exécutable Windows (.exe), sans Python
 
-Dans la Release : `SupportAgent-0.15.0-windows.zip` (~570 Mo). Le décompresser, puis **double clic sur `SupportAgent\SupportAgent.exe`** :
+Dans la Release : `SupportAgent-1.0.0-windows.zip` (~570 Mo). Le décompresser, puis **double clic sur `SupportAgent\SupportAgent.exe`** :
 
 1. une fenêtre noire affiche l'avancement (chargement du modèle, ~30 s) ;
 2. au 1er lancement, elle affiche les **comptes de démonstration** `employe` et `technicien` (mots de passe aussi dans `%USERPROFILE%\.support_agent\comptes_demo.txt`) ;

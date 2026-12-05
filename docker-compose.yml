@@ -1,5 +1,6 @@
 # Agent_support_info avec Docker
 #
+#   python -m support_agent.gestion_secrets creer   # 1re fois : secrets/jwt_secret.txt
 #   docker compose up --build                 # API sur :8000, interface sur :8501
 #   docker compose --profile train run --rm train
 #                                             # 1re fois : construit les données et entraîne
@@ -17,13 +18,28 @@ name: agent-support-info
 x-image: &image
   build: .
   image: agent-support-info:latest
-  env_file:
-    - path: .env
-      required: false
+
+# Sécurité des conteneurs (T22) : système de fichiers en lecture seule (seuls les volumes et
+# /tmp s'écrivent), aucune capacité Linux, pas d'élévation de privilèges, nombre de
+# processus limité. L'utilisateur sans droits root vient de l'image (uid 1000).
+x-securite: &securite
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  pids_limit: 512
 
 services:
   api:
-    <<: *image
+    <<: [*image, *securite]
+    # seul service qui lit .env (réglages) et le secret JWT (/run/secrets/jwt_secret)
+    env_file:
+      - path: .env
+        required: false
+    secrets:
+      - jwt_secret
     command: ["python", "-m", "uvicorn", "support_agent.api.main:app",
               "--host", "0.0.0.0", "--port", "8000"]
     environment: &chemins  # chemins du conteneur : jamais ceux d'un .env de PC
@@ -45,7 +61,8 @@ services:
     restart: unless-stopped
 
   ui:
-    <<: *image
+    <<: [*image, *securite]
+    # ni .env ni secret : l'interface ne fait que parler à l'API
     command: ["python", "-m", "streamlit", "run", "support_agent/ui/app.py",
               "--server.port", "8501", "--server.address", "0.0.0.0",
               "--server.headless", "true", "--browser.gatherUsageStats", "false"]
@@ -68,6 +85,11 @@ services:
   train:
     <<: *image
     profiles: ["train"]  # lancé seulement à la demande
+    # ni .env ni secret (paramètres : params.yaml). Écrit les téléchargements : pas de
+    # lecture seule, mais aucune capacité ni élévation de privilèges
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     command: ["sh", "-c",
               "python -m support_agent.datasets.construire && python -m support_agent.train"]
     environment:
@@ -83,3 +105,9 @@ volumes:
   tickets:
   donnees-brutes:
   donnees-construites:
+
+# Secrets (T22) : fichier hors Git et hors image (.gitignore, .dockerignore), monté en
+# lecture seule dans /run/secrets/ des seuls services qui le déclarent
+secrets:
+  jwt_secret:
+    file: ./secrets/jwt_secret.txt

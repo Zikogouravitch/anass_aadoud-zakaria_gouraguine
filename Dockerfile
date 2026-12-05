@@ -10,23 +10,27 @@
 # Les couches vont de ce qui change le moins (dépendances) à ce qui change le plus (code) :
 # modifier le code ne réinstalle rien.
 
-ARG PYTHON_IMAGE=python:3.11-slim-bookworm
+# Vérifié par hadolint dans la CI (T22). Image de base nommée avec sa version exacte dans
+# les deux étapes : la même base pour construire et pour exécuter.
 
 # ---------------------------------------------------------------------------------------
-FROM ${PYTHON_IMAGE} AS builder
+FROM python:3.11-slim-bookworm AS builder
 
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
     VIRTUAL_ENV=/opt/venv \
     PATH=/opt/venv/bin:$PATH \
     HF_HOME=/opt/huggingface
 
-# binutils (strip) : seulement dans builder, jamais dans l'image finale
+# binutils (strip) : seulement dans builder, jamais dans l'image finale (version de la
+# distribution : l'outil ne part pas dans l'image, l'épingler n'apporterait rien)
+# hadolint ignore=DL3008
 RUN apt-get update && apt-get install -y --no-install-recommends binutils \
     && rm -rf /var/lib/apt/lists/* \
     && python -m venv /opt/venv
 
 # 1. Dépendances exactes (torch en version CPU). Le cache pip est un montage BuildKit :
 #    il accélère les reconstructions sans jamais finir dans l'image.
+WORKDIR /build
 COPY requirements.lock ./
 RUN --mount=type=cache,target=/root/.cache/pip \
     /opt/venv/bin/pip install -r requirements.lock
@@ -55,7 +59,7 @@ RUN set -u; SP=/opt/venv/lib/python3.11/site-packages; \
 transformers, sentence_transformers, streamlit, fastapi, uvicorn; numpy.ones(3) @ numpy.ones(3)"
 
 # ---------------------------------------------------------------------------------------
-FROM ${PYTHON_IMAGE} AS runtime
+FROM python:3.11-slim-bookworm AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -69,11 +73,18 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     TICKETS_DIR=/app/tickets
 
 # Utilisateur sans droits root ; il possède seulement les dossiers que l'application écrit
-# (les volumes Docker reprennent ces droits). pip n'est pas dans l'image d'exécution.
-RUN useradd --create-home --uid 1000 agent \
+# (les volumes Docker reprennent ces droits). Le pip de l'image de base est retiré : rien
+# ne s'installe après la construction. Chaque commande doit réussir (aucune erreur masquée).
+# Correctifs de sécurité Debian appliqués à la construction (T22) : l'image de base peut
+# avoir des semaines de retard ; Trivy (CI) les signalait (pam, zlib, zstd).
+# hadolint ignore=DL3005
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --uid 1000 agent \
     && mkdir -p /app/models /app/tickets /app/data/raw /app/data/processed \
     && chown -R agent:agent /app/models /app/tickets /app/data/raw /app/data/processed \
-    && python -m pip uninstall -y -q pip setuptools wheel 2>/dev/null || true
+    && /usr/local/bin/python -m pip uninstall -y -q pip setuptools wheel
 
 WORKDIR /app
 

@@ -4,9 +4,10 @@
 - Chaque appel l'envoie dans l'en-tête `Authorization: Bearer <jeton>`.
 - Sans jeton, ou jeton faux ou expiré : 401. Rôle insuffisant : 403.
 
-`JWT_SECRET` (dans .env) signe les jetons : 32 caractères au moins. S'il est vide, un secret
-aléatoire est tiré au démarrage : pratique en local, mais les jetons ne survivent pas à un
-redémarrage de l'API.
+`JWT_SECRET` signe les jetons : 32 caractères au moins. Dans Docker, il vient du secret
+Compose `jwt_secret` (fichier /run/secrets/jwt_secret, monté dans l'API seulement) ; hors
+Docker, de l'environnement ou de .env. S'il est vide, un secret aléatoire est tiré au
+démarrage : pratique en local, mais les jetons ne survivent pas à un redémarrage de l'API.
 """
 
 from __future__ import annotations
@@ -41,7 +42,7 @@ class Utilisateur:
 
 
 def secret() -> str:
-    valeur = get_settings().jwt_secret
+    valeur = get_settings().jwt_secret.get_secret_value()
     if not valeur:
         journal.warning("JWT_SECRET vide : secret aléatoire, les jetons expirent au redémarrage")
         return _SECRET_DE_SESSION

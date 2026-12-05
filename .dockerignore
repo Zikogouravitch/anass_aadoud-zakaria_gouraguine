@@ -41,3 +41,6 @@ dist
 build
 *.egg-info
 coverage.xml
+
+# T22 : les secrets sont montés par Compose au démarrage, jamais copiés dans l'image
+secrets

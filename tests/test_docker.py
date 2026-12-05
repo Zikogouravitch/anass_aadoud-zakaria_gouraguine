@@ -72,7 +72,9 @@ def _etapes(d: str) -> dict[str, str]:
 
 def test_dockerfile() -> None:
     d = _lire("Dockerfile")
-    assert re.search(r"^ARG PYTHON_IMAGE=python:3\.11-slim", d, re.M)
+    bases = re.findall(r"^FROM (\S+) AS", d, re.M)
+    assert bases == ["python:3.11-slim-bookworm"] * 2  # même base, version exacte
+    assert "|| true" not in d  # aucune erreur masquée (hadolint SC2015)
     assert "pip install -r requirements.lock" in d  # versions exactes, torch CPU
     assert "SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2'" in d
     assert "HF_HUB_OFFLINE=1" in d  # démarrage sans internet
@@ -160,9 +162,35 @@ def test_entrainement_a_la_demande(compose: dict[str, Any]) -> None:
     assert "support_agent.train" in train["command"][-1]
 
 
-def test_env_facultatif(compose: dict[str, Any]) -> None:
-    for nom in ("api", "ui", "train"):
-        assert compose["services"][nom]["env_file"] == [{"path": ".env", "required": False}]
+def test_env_et_secret_seulement_dans_l_api(compose: dict[str, Any]) -> None:
+    """T22 : chaque service ne reçoit que ce dont il a besoin."""
+    s = compose["services"]
+    assert s["api"]["env_file"] == [{"path": ".env", "required": False}]
+    assert s["api"]["secrets"] == ["jwt_secret"]
+    for nom in ("ui", "train"):  # ni .env (qui peut contenir des secrets) ni secret
+        assert "env_file" not in s[nom] and "secrets" not in s[nom]
+    assert compose["secrets"] == {"jwt_secret": {"file": "./secrets/jwt_secret.txt"}}
+    for service in s.values():  # jamais de secret en clair dans le fichier
+        assert "JWT_SECRET" not in (service.get("environment") or {})
+
+
+def test_conteneurs_durcis(compose: dict[str, Any]) -> None:
+    """T22 : lecture seule, aucune capacité, pas d'élévation de privilèges."""
+    s = compose["services"]
+    for nom in ("api", "ui"):
+        assert s[nom]["read_only"] is True
+        assert s[nom]["tmpfs"] == ["/tmp"]
+        assert s[nom]["pids_limit"] == 512
+    for nom in ("api", "ui", "train"):  # train écrit ses téléchargements : pas en lecture seule
+        assert s[nom]["cap_drop"] == ["ALL"]
+        assert s[nom]["security_opt"] == ["no-new-privileges:true"]
+        assert "privileged" not in s[nom] and "cap_add" not in s[nom]
+        assert "user" not in s[nom]  # l'utilisateur sans droits root vient de l'image
+
+
+def test_secrets_hors_git_et_hors_image() -> None:
+    assert "secrets/" in _lire(".gitignore").split()
+    assert "secrets" in _lire(".dockerignore").split()
 
 
 # --- dépendances et fins de ligne ---------------------------------------------------------

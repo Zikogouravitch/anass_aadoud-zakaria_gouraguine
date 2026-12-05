@@ -1,0 +1,3 @@
+# Vulnérabilités acceptées par le scan Trivy de la CI (T22), une par ligne :
+#   CVE-AAAA-NNNNN   # paquet, raison précise (non atteignable, pas de correctif...), date
+# Vide : aucune exception. Préférer toujours la mise à jour (requirements.lock, apt-get upgrade).

@@ -274,9 +274,10 @@ pyinstaller windows\SupportAgent.spec --noconfirm      # -> dist\SupportAgent\Su
 
 ## Avec Docker
 
-Une seule commande lance l'API (port 8000) et l'interface (port 8501) :
+La première fois, créer le secret qui signe les connexions (fichier `secrets/jwt_secret.txt`, hors Git et hors image), puis une seule commande lance l'API (port 8000) et l'interface (port 8501) :
 
 ```powershell
+python -m support_agent.gestion_secrets creer    # 1re fois seulement (contenu jamais affiché)
 docker compose up --build                        # http://localhost:8501
 docker compose --profile train run --rm train    # 1re fois : données + modèle (~5 min, internet)
 docker compose exec api python -m support_agent.comptes demo   # comptes de démo (gardés dans le volume)
@@ -292,7 +293,7 @@ Si le port 8501 ou 8000 est déjà pris sur le PC : `$env:UI_PORT=8511; $env:API
 | Ordre des couches | environnement → MiniLM → données versionnées → code : modifier le code ne recopie pas les dépendances (reconstruction en ~3 s) |
 | Services | `api` (uvicorn, contrôle de santé sur `/health`), `ui` (Streamlit, démarre quand l'API est en bonne santé, `API_URL=http://api:8000`), `train` (à la demande) |
 | Volumes | `models` (modèle), `tickets` (conversations, tickets, avis), `donnees-brutes` et `donnees-construites` (téléchargements et jeu d'entraînement) |
-| Réglages | `.env` facultatif (`JWT_SECRET`, `JWT_DUREE_MINUTES`, `SEUIL_ABSTENTION`…) ; les dossiers du conteneur sont fixés par `docker-compose.yml` |
+| Réglages | `.env` facultatif (`JWT_DUREE_MINUTES`, `SEUIL_ABSTENTION`…), lu **par l'API seulement** ; les dossiers du conteneur sont fixés par `docker-compose.yml` |
 
 Sans modèle, l'API démarre quand même : `/health` répond `ok` et `/chat` renvoie 503 avec la commande à lancer. Un modèle déjà entraîné sur le PC peut aussi être copié dans le volume :
 
@@ -300,6 +301,26 @@ Sans modèle, l'API démarre quand même : `/health` répond `ok` et `/chat` ren
 docker compose cp models/support.joblib api:/app/models/support.joblib
 docker compose restart api
 ```
+
+### Secrets et sécurité des conteneurs (T22)
+
+| Élément | Choix |
+| --- | --- |
+| Secret JWT | secret Compose `jwt_secret` : fichier `secrets/jwt_secret.txt` (ignoré par Git et par Docker), monté en lecture seule dans `/run/secrets/jwt_secret` **du seul service `api`**. Jamais une variable d'environnement (invisible dans `docker inspect`), jamais dans l'image |
+| Accès par service | `api` : `.env` + secret ; `ui` : ni `.env` ni secret (elle ne fait que parler à l'API) ; `train` : ni `.env` ni secret (paramètres : `params.yaml`) |
+| Ordre de lecture | fichier secret → variable d'environnement → `.env` : dans Docker, un vieux `JWT_SECRET` resté dans `.env` ne remplace pas le secret |
+| Configuration contrôlée | chaque réglage est vérifié au démarrage (durée de jeton 1 à 1 440 min, seuil entre 0 et 1, adresses en `http(s)://`) ; le secret est un `SecretStr` : jamais affiché dans les journaux ni les erreurs |
+| Conteneurs `api` et `ui` | utilisateur uid 1000, système de fichiers en **lecture seule** (seuls les volumes et `/tmp` s'écrivent), **aucune capacité Linux** (`cap_drop: ALL`), `no-new-privileges`, 512 processus au plus |
+| Image | correctifs de sécurité Debian appliqués à la construction ; dépendances Python sans vulnérabilité CRITICAL ou HIGH corrigeable |
+| CI (job `docker`) | **hadolint** sur le Dockerfile, **Trivy** sur l'image (échec si CRITICAL ou HIGH corrigeable ; exceptions justifiées dans `.trivyignore`), contrôle des conteneurs en marche (tableau dans Summary), jeton valide après redémarrage, refusé après rotation |
+
+```powershell
+python -m support_agent.gestion_secrets verifier         # secret présent et assez long, ignoré par Git et Docker
+python -m support_agent.gestion_secrets creer --force    # rotation : nouveau secret
+docker compose restart api                               # l'API le relit ; tout le monde se reconnecte
+```
+
+Sous Linux, le conteneur (uid 1000) doit pouvoir lire le fichier : `sudo chown 1000 secrets/jwt_secret.txt` (ou `chmod 644` sur une machine de test, comme la CI).
 
 Hors Docker, les dossiers peuvent être changés par les variables d'environnement `DATA_DIR`, `MODELS_DIR` et `TICKETS_DIR` (par défaut : ceux du projet).
 

@@ -151,6 +151,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Dockerfile vérifié par hadolint (T22)
+        run: docker run --rm -i hadolint/hadolint:v2.12.0 < Dockerfile
       - uses: docker/setup-buildx-action@v3
       - name: Construction de l'image (cache GitHub Actions)
         uses: docker/build-push-action@v6
@@ -179,6 +181,38 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           test "$pip_present" = non
+      - name: Vulnérabilités de l'image (Trivy, T22) - échec si CRITICAL ou HIGH corrigeable
+        run: |
+          set -eu
+          trivy() {
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$PWD/.trivyignore:/.trivyignore:ro" -v trivy-cache:/root/.cache \
+              aquasec/trivy:0.67.2 image --quiet --scanners vuln --ignorefile /.trivyignore \
+              --severity CRITICAL,HIGH --ignore-unfixed "$@" agent-support-info:latest
+          }
+          trivy --format json > "$RUNNER_TEMP/trivy.json"
+          python3 - "$RUNNER_TEMP/trivy.json" >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          import json, sys
+          rapport = json.load(open(sys.argv[1], encoding="utf-8"))
+          lignes = sorted({(v["Severity"], v["PkgName"], v["InstalledVersion"], v["VulnerabilityID"],
+                            v.get("FixedVersion", ""))
+                           for r in rapport.get("Results", []) for v in r.get("Vulnerabilities") or []})
+          print("## Vulnérabilités de l'image (Trivy : CRITICAL et HIGH ayant un correctif)\n")
+          if not lignes:
+              print("Aucune.")
+          else:
+              print("| Sévérité | Paquet | Version | CVE | Corrigé dans |\n| --- | --- | --- | --- | --- |")
+              for ligne in lignes[:40]:
+                  print("| " + " | ".join(ligne) + " |")
+          EOF
+          trivy --format table --exit-code 1
+      - name: Secret JWT de Docker Compose (T22) - créé pour ce run, jamais affiché
+        run: |
+          set -eu
+          python3 -m support_agent.gestion_secrets creer
+          # le conteneur tourne en uid 1000, le runner en uid 1001 : lecture pour le conteneur
+          chmod 644 secrets/jwt_secret.txt
+          python3 -m support_agent.gestion_secrets verifier
       - name: Démarrage (api + ui)
         run: docker compose up -d --no-build
       - name: Attente des contrôles de santé
@@ -192,6 +226,46 @@ jobs:
           done
           echo "api et ui ne sont pas devenus healthy en 3 minutes"
           exit 1
+      - name: Conteneurs conformes (T22) - non-root, lecture seule, capacités, secret
+        run: |
+          set -eu
+          resume=$RUNNER_TEMP/conteneurs.md
+          echo "| Contrôle | api | ui |" > "$resume"
+          echo "| --- | --- | --- |" >> "$resume"
+          ligne() { echo "| $1 | $2 | $3 |" >> "$resume"; }
+          attendre() { [ "$1" = "$2" ] || { echo "ÉCHEC $3 : obtenu « $1 », attendu « $2 »"; exit 1; }; }
+          for s in api ui; do
+            c=agent-support-info-$s-1
+            eval "uid_$s=\$(docker exec $c id -u)"
+            eval "ro_$s=\$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' $c)"
+            eval "cap_$s=\$(docker inspect -f '{{join .HostConfig.CapDrop \",\"}}' $c)"
+            eval "nnp_$s=\$(docker inspect -f '{{join .HostConfig.SecurityOpt \",\"}}' $c)"
+            # le secret n'est jamais une variable d'environnement (visible par docker inspect)
+            eval "env_$s=\$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' $c | grep -c '^JWT_SECRET=' || true)"
+            # écrire hors des volumes et de /tmp doit échouer
+            eval "ecr_$s=\$(docker exec $c sh -c 'touch /app/essai 2>/dev/null && echo possible || echo refusée')"
+          done
+          sec_api=$(docker exec agent-support-info-api-1 sh -c 'test -r /run/secrets/jwt_secret && echo présent || echo absent')
+          sec_ui=$(docker exec agent-support-info-ui-1 sh -c 'test -e /run/secrets/jwt_secret && echo présent || echo absent')
+          ligne "Utilisateur (uid)" "$uid_api" "$uid_ui"
+          ligne "Système de fichiers en lecture seule" "$ro_api" "$ro_ui"
+          ligne "Écriture dans /app" "$ecr_api" "$ecr_ui"
+          ligne "Capacités retirées" "$cap_api" "$cap_ui"
+          ligne "Options de sécurité" "$nnp_api" "$nnp_ui"
+          ligne "Secret /run/secrets/jwt_secret" "$sec_api" "$sec_ui"
+          ligne "JWT_SECRET dans l'environnement" "$env_api" "$env_ui"
+          { echo "## Conteneurs (T22)"; echo; cat "$resume"; } >> "$GITHUB_STEP_SUMMARY"
+          cat "$resume"
+          for s in api ui; do
+            eval "attendre \"\$uid_$s\" 1000 \"uid $s\""
+            eval "attendre \"\$ro_$s\" true \"lecture seule $s\""
+            eval "attendre \"\$ecr_$s\" refusée \"écriture $s\""
+            eval "attendre \"\$cap_$s\" ALL \"capacités $s\""
+            eval "attendre \"\$nnp_$s\" no-new-privileges:true \"no-new-privileges $s\""
+            eval "attendre \"\$env_$s\" 0 \"JWT_SECRET dans l'environnement de $s\""
+          done
+          attendre "$sec_api" présent "secret dans l'API"
+          attendre "$sec_ui" absent "secret dans l'interface"
       - name: Vérifications sans modèle (critère de T10) et connexion (T15)
         run: |
           set -eu
@@ -213,6 +287,8 @@ jobs:
           jeton=$(curl -fsS -X POST http://localhost:8000/login -H 'Content-Type: application/json' \
                   -d "{\"nom\":\"ci-test\",\"mot_de_passe\":\"$MDP\"}" \
                   | python3 -c "import json,sys; print(json.load(sys.stdin)['access_token'])")
+          echo "::add-mask::$jeton"
+          echo "JETON=$jeton" >> "$GITHUB_ENV"
           # connecté mais sans modèle entraîné : 503 avec la commande à lancer
           code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8000/chat \
                  -H "Authorization: Bearer $jeton" -H 'Content-Type: application/json' \
@@ -233,16 +309,29 @@ jobs:
             curl -fsS http://localhost:8000/health 2>/dev/null | grep -q '"modele_charge":true' && break
             sleep 5
           done
-          # nouvelle connexion : sans JWT_SECRET, le secret change à chaque démarrage
-          jeton=$(curl -fsS -X POST http://localhost:8000/login -H 'Content-Type: application/json' \
-                  -d "{\"nom\":\"ci-test\",\"mot_de_passe\":\"$MDP\"}" \
-                  | python3 -c "import json,sys; print(json.load(sys.stdin)['access_token'])")
-          reponse=$(curl -fsS -X POST http://localhost:8000/chat -H "Authorization: Bearer $jeton" \
+          # T22 : le jeton obtenu AVANT le redémarrage marche encore : l'API a relu le même
+          # secret dans /run/secrets (sans secret, il changerait à chaque démarrage)
+          reponse=$(curl -fsS -X POST http://localhost:8000/chat -H "Authorization: Bearer $JETON" \
                     -H 'Content-Type: application/json' \
                     -d '{"message":"My VPN keeps disconnecting every 10 minutes"}')
           echo "$reponse" | python3 -c "import json,sys; r=json.load(sys.stdin); print(r['etat'], r['prediction']['categorie'], r['article']['id'])"
           echo "$reponse" | grep -q '"id":"KB-NET-01"'
           echo "Docker : l'agent répond avec le modèle entraîné"
+      - name: Rotation du secret (T22) - les anciens jetons sont refusés
+        run: |
+          set -eu
+          python3 -m support_agent.gestion_secrets creer --force
+          chmod 644 secrets/jwt_secret.txt
+          docker compose restart api
+          for i in $(seq 1 36); do
+            curl -fsS http://localhost:8000/health 2>/dev/null | grep -q '"modele_charge":true' && break
+            sleep 5
+          done
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8000/chat \
+                 -H "Authorization: Bearer $JETON" -H 'Content-Type: application/json' \
+                 -d '{"message":"My VPN drops"}')
+          test "$code" = 401
+          echo "Après rotation : ancien jeton refusé (401)"
       - name: Journaux des conteneurs (en cas d'échec)
         if: failure()
         run: docker compose logs --no-color

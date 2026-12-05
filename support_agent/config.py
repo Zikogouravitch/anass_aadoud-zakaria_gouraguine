@@ -7,7 +7,12 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import (
+    BaseSettings,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+)
 
 
 def dossier(variable: str, defaut: Path) -> Path:
@@ -84,21 +89,52 @@ INDETERMINE = "INDETERMINE"
 RAW = DATA / "raw"  # téléchargements (hors Git)
 PROCESSED = DATA / "processed"  # jeu d'entraînement construit (hors Git)
 EVAL = _lecture("eval")  # jeux d'évaluation écrits à la main (versionnés)
+# Secrets Docker (T22) : un fichier par secret, monté en lecture seule par Compose, et
+# seulement dans les services qui en ont besoin (ex. /run/secrets/jwt_secret pour l'API)
+SECRETS = dossier("SECRETS_DIR", Path("/run/secrets"))
 
 
 class Settings(BaseSettings):
-    """Valeurs lues dans l'environnement ou dans le fichier .env."""
+    """Valeurs lues dans les fichiers secrets, l'environnement ou le fichier .env.
+
+    Ordre (le premier trouvé gagne) : arguments, fichier secret (`SECRETS`, Docker),
+    variable d'environnement, `.env`. Chaque valeur est contrôlée : une configuration
+    invalide arrête le démarrage avec un message clair au lieu d'un comportement faux.
+    """
 
     # .env du projet (sources) ou du dossier ~/.support_agent (paquet installé)
     model_config = SettingsConfigDict(env_file=ACCUEIL / ".env", extra="ignore")
 
-    jwt_secret: str = ""  # signe les jetons de connexion (32 caractères au moins)
-    jwt_duree_minutes: int = 30  # durée de validité d'un jeton
+    # signe les jetons de connexion (32 caractères au moins) ; SecretStr : jamais affiché
+    # en clair (repr, journaux, messages d'erreur)
+    jwt_secret: SecretStr = SecretStr("")
+    jwt_duree_minutes: int = Field(30, ge=1, le=24 * 60)  # durée de validité d'un jeton
     api_url: str = "http://localhost:8000"
-    seuil_abstention: float = 0.50
+    seuil_abstention: float = Field(0.50, ge=0.0, le=1.0)
     ollama_active: bool = False
     ollama_url: str = "http://localhost:11434"
 
+    @field_validator("api_url", "ollama_url")
+    @classmethod
+    def _adresse_http(cls, valeur: str) -> str:
+        if not valeur.startswith(("http://", "https://")):
+            raise ValueError("adresse attendue en http:// ou https://")
+        return valeur.rstrip("/")
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        # le fichier secret passe avant l'environnement et .env : dans Docker, un vieux
+        # JWT_SECRET resté dans un .env ne peut pas remplacer le secret du service
+        return init_settings, file_secret_settings, env_settings, dotenv_settings
+
 
 def get_settings() -> Settings:
-    return Settings()
+    # dossier des secrets seulement s'il existe (hors Docker : environnement et .env)
+    return Settings(_secrets_dir=SECRETS if SECRETS.is_dir() else None)  # type: ignore[call-arg]

@@ -249,3 +249,33 @@ def test_image_multi_etapes_dans_la_ci(ci: dict[str, Any]) -> None:
     run = controle["run"]
     assert "docker history" in run and "GITHUB_STEP_SUMMARY" in run
     assert 'test "$pip_present" = non' in run
+
+
+def test_securite_docker_dans_la_ci(ci: dict[str, Any]) -> None:
+    """T22 : hadolint, Trivy, secret créé, conteneurs contrôlés, jeton et rotation."""
+    etapes = ci["jobs"]["docker"]["steps"]
+    noms = [str(e.get("name", e.get("uses", ""))) for e in etapes]
+
+    def position(debut: str) -> int:
+        return next(i for i, n in enumerate(noms) if n.startswith(debut))
+
+    def run(debut: str) -> str:
+        return str(etapes[position(debut)]["run"])
+
+    assert position("Dockerfile vérifié par hadolint") < position("Construction de l'image")
+    assert position("Construction de l'image") < position("Vulnérabilités") \
+        < position("Secret JWT") < position("Démarrage") < position("Conteneurs conformes") \
+        < position("L'agent répond") < position("Rotation du secret")
+    assert "hadolint/hadolint:v2" in run("Dockerfile vérifié")
+    trivy = run("Vulnérabilités")
+    assert "--exit-code 1" in trivy and "--severity CRITICAL,HIGH" in trivy
+    assert "--ignore-unfixed" in trivy and ".trivyignore" in trivy
+    secret = run("Secret JWT")
+    assert "gestion_secrets creer" in secret and "gestion_secrets verifier" in secret
+    conteneurs = run("Conteneurs conformes")
+    for controle in ("ReadonlyRootfs", "CapDrop", "SecurityOpt", "^JWT_SECRET=",
+                     "/run/secrets/jwt_secret", "id -u"):
+        assert controle in conteneurs
+    assert "Bearer $JETON" in run("L'agent répond")  # jeton d'avant le redémarrage
+    rotation = run("Rotation du secret")
+    assert "creer --force" in rotation and 'test "$code" = 401' in rotation

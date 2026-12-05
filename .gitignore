@@ -28,3 +28,6 @@ dist/
 mlflow.db
 mlartifacts/
 mlruns/
+
+# Secrets Docker Compose (T22) : créés par python -m support_agent.gestion_secrets creer
+secrets/

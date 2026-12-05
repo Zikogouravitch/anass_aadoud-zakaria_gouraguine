@@ -13,6 +13,7 @@ from typing import Any
 import jwt
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from streamlit.testing.v1 import AppTest
 
 from support_agent import comptes as module_comptes
@@ -31,7 +32,8 @@ MDP = "un-mot-de-passe-solide"
 
 class Reglages:
     def __init__(self, secret: str = "s" * 40, duree: int = 30) -> None:
-        self.jwt_secret, self.jwt_duree_minutes, self.seuil_abstention = secret, duree, 0.5
+        self.jwt_secret = SecretStr(secret)
+        self.jwt_duree_minutes, self.seuil_abstention = duree, 0.5
         self.api_url = "http://localhost:8000"
 
 
@@ -145,10 +147,10 @@ def test_jetons_refuses(cas: str) -> None:
 
 
 def test_secret(reglages: Reglages) -> None:
-    reglages.jwt_secret = ""
+    reglages.jwt_secret = SecretStr("")
     assert securite.secret() == securite._SECRET_DE_SESSION  # secret de session, stable
     assert securite.secret() == securite._SECRET_DE_SESSION
-    reglages.jwt_secret = "court"
+    reglages.jwt_secret = SecretStr("court")
     with pytest.raises(RuntimeError, match="trop court"):
         securite.secret()
 

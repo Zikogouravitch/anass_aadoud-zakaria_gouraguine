@@ -1,0 +1,409 @@
+{
+  "jeu": "independant",
+  "date": "2026-11-29T22:22:01+00:00",
+  "version": "0.15.0",
+  "empreinte_jeu": "551850fd07a2",
+  "modele": {
+    "fichier": "support.joblib",
+    "empreinte": "915a7a5bb65c",
+    "hyper": {
+      "C": 1.0,
+      "seuil": 0.5,
+      "min_df": 2
+    }
+  },
+  "lignes": 126,
+  "f1_macro": 0.82,
+  "exactitude": 0.825,
+  "top1": 0.812,
+  "top3": 0.973,
+  "abstention": 0.103,
+  "exactitude_reponses_donnees": 0.867,
+  "f1_macro_avec_abstention": 0.813,
+  "critiques": {
+    "total": 32,
+    "manques": 6
+  },
+  "hors_sujet": {
+    "total": 14,
+    "refuses": 10,
+    "taux_refus": 0.714,
+    "refus_a_tort": 0
+  },
+  "par_classe": {
+    "compte_acces": {
+      "precision": 0.778,
+      "rappel": 0.875,
+      "f1": 0.824,
+      "effectif": 16
+    },
+    "facturation": {
+      "precision": 0.941,
+      "rappel": 1.0,
+      "f1": 0.97,
+      "effectif": 16
+    },
+    "logiciel": {
+      "precision": 0.75,
+      "rappel": 0.938,
+      "f1": 0.833,
+      "effectif": 16
+    },
+    "materiel": {
+      "precision": 0.667,
+      "rappel": 1.0,
+      "f1": 0.8,
+      "effectif": 16
+    },
+    "panne_service": {
+      "precision": 1.0,
+      "rappel": 0.5,
+      "f1": 0.667,
+      "effectif": 16
+    },
+    "reseau": {
+      "precision": 0.875,
+      "rappel": 0.875,
+      "f1": 0.875,
+      "effectif": 16
+    },
+    "securite": {
+      "precision": 0.846,
+      "rappel": 0.688,
+      "f1": 0.759,
+      "effectif": 16
+    },
+    "hors_sujet": {
+      "precision": 1.0,
+      "rappel": 0.714,
+      "f1": 0.833,
+      "effectif": 14
+    }
+  },
+  "par_difficulte": {
+    "faute de frappe": {
+      "lignes": 7,
+      "exactitude": 0.857
+    },
+    "incident mêlé": {
+      "lignes": 3,
+      "exactitude": 0.667
+    },
+    "négation": {
+      "lignes": 6,
+      "exactitude": 0.5
+    },
+    "simple": {
+      "lignes": 94,
+      "exactitude": 0.883
+    },
+    "texte court": {
+      "lignes": 2,
+      "exactitude": 1.0
+    },
+    "texte vague": {
+      "lignes": 5,
+      "exactitude": 1.0
+    },
+    "vocabulaire partagé": {
+      "lignes": 9,
+      "exactitude": 0.333
+    }
+  },
+  "matrice_confusion": {
+    "etiquettes": [
+      "compte_acces",
+      "facturation",
+      "logiciel",
+      "materiel",
+      "panne_service",
+      "reseau",
+      "securite",
+      "hors_sujet"
+    ],
+    "valeurs": [
+      [
+        14,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        16,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        15,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        16,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        2,
+        1,
+        2,
+        1,
+        8,
+        0,
+        2,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        2,
+        0,
+        14,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        2,
+        2,
+        0,
+        0,
+        11,
+        0
+      ],
+      [
+        1,
+        0,
+        0,
+        3,
+        0,
+        0,
+        0,
+        10
+      ]
+    ]
+  },
+  "temps_moyen_ms": 15.7,
+  "erreurs": [
+    {
+      "text": "The shared drive S: shows a red X and won't open",
+      "attendu": "reseau",
+      "predit": "materiel",
+      "probable": "materiel",
+      "confiance": 0.709,
+      "raison": "",
+      "article": "KB-NET-05"
+    },
+    {
+      "text": "It's not my keyboard, it's the network: the shared folders are unreachable",
+      "attendu": "reseau",
+      "predit": "materiel",
+      "probable": "materiel",
+      "confiance": 0.558,
+      "raison": "",
+      "article": "KB-HW-08"
+    },
+    {
+      "text": "I don't see the support@ shared inbox in Outlook",
+      "attendu": "compte_acces",
+      "predit": "logiciel",
+      "probable": "logiciel",
+      "confiance": 0.909,
+      "raison": "",
+      "article": "KB-ACC-05"
+    },
+    {
+      "text": "Please give me access to the Marketing team in Teams",
+      "attendu": "compte_acces",
+      "predit": "INDETERMINE",
+      "probable": "reseau",
+      "confiance": 0.818,
+      "raison": "hors_sujet_douteux",
+      "article": "KB-ACC-07"
+    },
+    {
+      "text": "The network is fine, it's Excel that freezes",
+      "attendu": "logiciel",
+      "predit": "reseau",
+      "probable": "reseau",
+      "confiance": 0.751,
+      "raison": "",
+      "article": "KB-SW-03"
+    },
+    {
+      "text": "There's a sign-in from a device I don't recognize on my account",
+      "attendu": "securite",
+      "predit": "compte_acces",
+      "probable": "compte_acces",
+      "confiance": 0.626,
+      "raison": "",
+      "article": "KB-SEC-03"
+    },
+    {
+      "text": "TeamViewer was installed on my computer without my knowledge",
+      "attendu": "securite",
+      "predit": "logiciel",
+      "probable": "logiciel",
+      "confiance": 0.776,
+      "raison": "",
+      "article": "KB-HW-04"
+    },
+    {
+      "text": "I left my laptop in a taxi",
+      "attendu": "securite",
+      "predit": "INDETERMINE",
+      "probable": "materiel",
+      "confiance": 0.708,
+      "raison": "hors_sujet_douteux",
+      "article": "KB-SEC-06"
+    },
+    {
+      "text": "My mouse moves by itself and windows open on their own",
+      "attendu": "securite",
+      "predit": "materiel",
+      "probable": "materiel",
+      "confiance": 0.906,
+      "raison": "",
+      "article": "KB-HW-03"
+    },
+    {
+      "text": "Excel crashed after I opened the attachment and now the antivirus is screaming",
+      "attendu": "securite",
+      "predit": "logiciel",
+      "probable": "logiciel",
+      "confiance": 0.641,
+      "raison": "",
+      "article": "KB-SW-03"
+    },
+    {
+      "text": "The online store is not loading for any customer",
+      "attendu": "panne_service",
+      "predit": "logiciel",
+      "probable": "logiciel",
+      "confiance": 0.575,
+      "raison": "",
+      "article": "KB-OUT-06"
+    },
+    {
+      "text": "Nobody on the team can sign in to Windows",
+      "attendu": "panne_service",
+      "predit": "compte_acces",
+      "probable": "compte_acces",
+      "confiance": 0.533,
+      "raison": "",
+      "article": "KB-OUT-04"
+    },
+    {
+      "text": "Microsoft Teams is down for the entire office",
+      "attendu": "panne_service",
+      "predit": "logiciel",
+      "probable": "logiciel",
+      "confiance": 0.553,
+      "raison": "",
+      "article": "KB-OUT-05"
+    },
+    {
+      "text": "The phone switchboard is not working at all",
+      "attendu": "panne_service",
+      "predit": "materiel",
+      "probable": "materiel",
+      "confiance": 0.616,
+      "raison": "",
+      "article": "KB-HW-03"
+    },
+    {
+      "text": "Card payments fail for all our customers",
+      "attendu": "panne_service",
+      "predit": "facturation",
+      "probable": "facturation",
+      "confiance": 0.929,
+      "raison": "",
+      "article": "KB-BIL-02"
+    },
+    {
+      "text": "SharePoint returns error 503 for all users",
+      "attendu": "panne_service",
+      "predit": "INDETERMINE",
+      "probable": "compte_acces",
+      "confiance": 0.471,
+      "raison": "confiance_faible",
+      "article": "KB-OUT-05"
+    },
+    {
+      "text": "It's not only my PC, the whole department can't use the ERP",
+      "attendu": "panne_service",
+      "predit": "INDETERMINE",
+      "probable": "securite",
+      "confiance": 0.424,
+      "raison": "confiance_faible",
+      "article": "KB-OUT-06"
+    },
+    {
+      "text": "The ERP is donw for evryone in the compny",
+      "attendu": "panne_service",
+      "predit": "INDETERMINE",
+      "probable": "securite",
+      "confiance": 0.531,
+      "raison": "hors_sujet_douteux",
+      "article": "KB-OUT-06"
+    },
+    {
+      "text": "The lift on the second floor is broken",
+      "attendu": "hors_sujet",
+      "predit": "materiel",
+      "probable": "materiel",
+      "confiance": 0.584,
+      "raison": "",
+      "article": "KB-HW-07"
+    },
+    {
+      "text": "The parking gate does not open with my badge",
+      "attendu": "hors_sujet",
+      "predit": "INDETERMINE",
+      "probable": "compte_acces",
+      "confiance": 0.452,
+      "raison": "confiance_faible",
+      "article": "KB-ACC-06"
+    },
+    {
+      "text": "How do I change a flat tire?",
+      "attendu": "hors_sujet",
+      "predit": "INDETERMINE",
+      "probable": "materiel",
+      "confiance": 0.683,
+      "raison": "hors_sujet_douteux",
+      "article": "KB-ACC-02"
+    },
+    {
+      "text": "The light in the bathroom keeps flickering",
+      "attendu": "hors_sujet",
+      "predit": "materiel",
+      "probable": "materiel",
+      "confiance": 0.77,
+      "raison": "",
+      "article": "KB-HW-07"
+    }
+  ],
+  "lecture_numero": 1
+}

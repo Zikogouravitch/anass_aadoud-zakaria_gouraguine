@@ -1,0 +1,21 @@
+{
+  "mesure": {
+    "fichier": "eval_independant.json",
+    "date": "2026-11-29T22:22:01+00:00",
+    "empreinte_jeu": "551850fd07a2"
+  },
+  "modele_mesure": {
+    "empreinte_fichier": "915a7a5bb65c",
+    "empreinte_predictions_validation": "f434e94a99c2"
+  },
+  "champion": {
+    "version": "1",
+    "empreinte_predictions": "f434e94a99c2"
+  },
+  "pipeline": {
+    "empreinte_fichier": "db184cc602fd",
+    "empreinte_predictions_validation": "f434e94a99c2"
+  },
+  "meme_modele": true,
+  "explication": "Les fichiers .joblib diffèrent d'un entraînement à l'autre (ordre interne), mais les prédictions sur les 120 messages de validation sont identiques : la mesure finale vaut pour le champion. Le jeu indépendant n'a pas été relu."
+}

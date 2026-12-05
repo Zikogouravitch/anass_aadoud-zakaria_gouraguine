@@ -367,9 +367,19 @@ python -m support_agent.evaluer independant --final    # mesure finale : UNE seu
 | `models/metrics.json` | Test sur 20 % tenus à part, à l'entraînement |
 | `models/eval_validation.json` | Mesure de départ : F1 macro, top-1, top-3, abstention, cas critiques, hors sujet, par classe, par difficulté, erreurs |
 | `models/bilan_tickets.json` | Les 30 conversations : tickets créés et attendus |
-| `models/independant_lu.json` | Trace de la lecture du jeu indépendant (après T12) |
+| `models/eval_independant.json` | Mesure finale (T12) : mêmes mesures sur le jeu indépendant |
+| `models/independant_lu.json` | Trace de l'unique lecture du jeu indépendant (2026-11-29) ; une 2e lecture est refusée |
+| `models/mesure_finale.json` | Lien entre le modèle mesuré et le champion du registre MLflow (mêmes prédictions) |
 
-Dernière mesure de départ (`jeu_validation.csv`, 120 messages) : F1 macro **0,917** · article top-1 **0,848** · top-3 **0,962** · cas critiques manqués **0/30** · hors sujet refusés 12/15 · 14 ms par message.
+| Mesure | Départ (validation, 120) | **Final (indépendant, 126)** | Objectif |
+| --- | --- | --- | --- |
+| F1 macro | 0,917 | **0,82** | ≥ 0,85 ✗ |
+| Bon article en top-1 | 0,848 | **0,812** | ≥ 0,75 ✔ |
+| Bon article en top-3 | 0,962 | **0,973** | ≥ 0,90 ✔ |
+| Cas critiques manqués | 0 / 30 | **6 / 32** | ≤ 1 ✗ |
+| Hors sujet refusés | 12 / 15 | **10 / 14** (refus à tort : 0) | ≥ 90 % ✗ |
+
+La validation a servi à régler le modèle et surestimait : la mesure finale est la vraie. Elle vaut pour le champion actuel du registre (version 1) : mêmes prédictions que le modèle mesuré, même si le fichier `.joblib` a été réentraîné par le pipeline DVC. Points faibles : les **pannes générales** décrites par leur ampleur (« Teams is down for the entire office » classé `logiciel`) et la **sécurité sans mot-clé** (« I left my laptop in a taxi »). Détail et pistes : `docs/RESULTS_Partie20_T12.md`.
 
 ## Structure
 

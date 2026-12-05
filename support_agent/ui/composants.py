@@ -357,6 +357,12 @@ def tableau(colonnes: Sequence[tuple[str, str]], lignes: Sequence[dict[str, str]
 
 # --- connexion ---------------------------------------------------------------------------
 
+# Chiffres de l'écran de connexion : ceux de la mesure FINALE sur le jeu indépendant (T12,
+# models/eval_independant.json), jamais ceux de la validation ; vérifiés par un test.
+CHIFFRES_CONNEXION = (("57", "KB articles"), ("0.82", "F1 on unseen tickets"),
+                      ("97%", "right article in top 3"))
+
+
 def panneau_connexion() -> str:
     def atout(icone: str, titre: str, texte: str) -> str:
         return (f'<div class="sa-feature">{ic(icone)}<div><b>{esc(titre)}</b>'
@@ -374,6 +380,7 @@ def panneau_connexion() -> str:
                 "straight to a technician.")
         + atout("confirmation_number", "Tickets with context", "Drafted for you, created only "
                 "after you confirm.")
-        + '<div class="sa-login-stats"><div><b>57</b><span>KB articles</span></div>'
-        "<div><b>0.92</b><span>F1 score</span></div>"
-        "<div><b>0 / 30</b><span>critical cases missed</span></div></div></div>")
+        + '<div class="sa-login-stats">'
+        + "".join(f"<div><b>{esc(valeur)}</b><span>{esc(libelle)}</span></div>"
+                  for valeur, libelle in CHIFFRES_CONNEXION)
+        + "</div></div>")

@@ -30,3 +30,14 @@ params.yaml
 mlflow.db
 mlartifacts
 mlruns
+
+# T21 : contexte réduit à ce que l'image utilise (requirements.lock, code, données versionnées)
+windows
+setup.py
+MANIFEST.in
+requirements-dev.txt
+requirements-dev.lock
+dist
+build
+*.egg-info
+coverage.xml

@@ -159,7 +159,26 @@ jobs:
           load: true
           tags: agent-support-info:latest
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-to: type=gha,mode=max  # mode=max : garde aussi les couches de l'étape builder
+      - name: Image multi-étapes (T21) - taille, couches, pas de pip dans l'image
+        run: |
+          set -eu
+          image=agent-support-info:latest
+          pip_present=$(docker run --rm --entrypoint sh "$image" -c 'python -m pip --version >/dev/null 2>&1 && echo oui || echo non')
+          {
+            echo "## Image Docker (construction en deux étapes)"
+            echo
+            echo "| Mesure | Valeur |"
+            echo "| --- | --- |"
+            echo "| Taille | $(docker image inspect "$image" --format '{{.Size}}' | awk '{printf "%.0f Mo", $1/1e6}') |"
+            echo "| Couches | $(docker image inspect "$image" --format '{{len .RootFS.Layers}}') |"
+            echo "| pip dans l'image finale | $pip_present |"
+            echo
+            echo '```'
+            docker history "$image" --format '{{.Size}}  {{.CreatedBy}}' | head -10 | cut -c1-110
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          test "$pip_present" = non
       - name: Démarrage (api + ui)
         run: docker compose up -d --no-build
       - name: Attente des contrôles de santé

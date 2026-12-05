@@ -288,6 +288,8 @@ Si le port 8501 ou 8000 est déjà pris sur le PC : `$env:UI_PORT=8511; $env:API
 | Élément | Choix |
 | --- | --- |
 | Image | `python:3.11-slim`, dépendances exactes de `requirements.lock` (torch CPU, sans CUDA), MiniLM téléchargé à la construction, utilisateur sans droits root |
+| Construction en deux étapes | `builder` installe les dépendances dans `/opt/venv` (cache pip BuildKit, hors de l'image), télécharge MiniLM, retire tests, en-têtes C, symboles de débogage et pip, puis vérifie que toutes les bibliothèques s'importent ; `runtime` ne reçoit que `/opt/venv`, MiniLM et le code : **2,1 Go au lieu de 2,7 Go**, sans pip ni outil de compilation |
+| Ordre des couches | environnement → MiniLM → données versionnées → code : modifier le code ne recopie pas les dépendances (reconstruction en ~3 s) |
 | Services | `api` (uvicorn, contrôle de santé sur `/health`), `ui` (Streamlit, démarre quand l'API est en bonne santé, `API_URL=http://api:8000`), `train` (à la demande) |
 | Volumes | `models` (modèle), `tickets` (conversations, tickets, avis), `donnees-brutes` et `donnees-construites` (téléchargements et jeu d'entraînement) |
 | Réglages | `.env` facultatif (`JWT_SECRET`, `JWT_DUREE_MINUTES`, `SEUIL_ABSTENTION`…) ; les dossiers du conteneur sont fixés par `docker-compose.yml` |

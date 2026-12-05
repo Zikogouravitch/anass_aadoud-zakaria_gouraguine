@@ -237,3 +237,15 @@ def test_mlflow_dans_la_ci(ci: dict[str, Any]) -> None:
     assert dvc_yaml["stages"]["registre"]["cmd"] == "python -m support_agent.registre enregistrer"
     envoi = next(e for e in etapes if e.get("with", {}).get("name") == "mlflow")
     assert "mlflow.db" in envoi["with"]["path"] and envoi["if"] == "always()"
+
+
+def test_image_multi_etapes_dans_la_ci(ci: dict[str, Any]) -> None:
+    """T21 : taille et couches de l'image dans Summary ; échec si pip est dans l'image."""
+    etapes = ci["jobs"]["docker"]["steps"]
+    construction = next(e for e in etapes if "build-push-action" in str(e.get("uses")))
+    assert construction["with"]["cache-to"] == "type=gha,mode=max"  # couches de builder
+    controle = next(e for e in etapes if "T21" in str(e.get("name", "")))
+    assert etapes.index(controle) == etapes.index(construction) + 1
+    run = controle["run"]
+    assert "docker history" in run and "GITHUB_STEP_SUMMARY" in run
+    assert 'test "$pip_present" = non' in run

@@ -64,21 +64,59 @@ def test_config_suit_les_variables(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
 # --- Dockerfile ----------------------------------------------------------------------
 
 
+def _etapes(d: str) -> dict[str, str]:
+    """Texte de chaque étape du Dockerfile, par nom (FROM ... AS nom)."""
+    morceaux = re.split(r"^FROM .* AS (\w+)$", d, flags=re.M)
+    return dict(zip(morceaux[1::2], morceaux[2::2], strict=True))
+
+
 def test_dockerfile() -> None:
     d = _lire("Dockerfile")
-    assert re.search(r"^FROM python:3\.11-slim", d, re.M)
+    assert re.search(r"^ARG PYTHON_IMAGE=python:3\.11-slim", d, re.M)
     assert "pip install -r requirements.lock" in d  # versions exactes, torch CPU
     assert "SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2'" in d
     assert "HF_HUB_OFFLINE=1" in d  # démarrage sans internet
     assert re.search(r"^USER agent$", d, re.M)  # pas de root
     assert not re.search(r"^COPY \. ", d, re.M)  # copie ciblée : jamais .env ni .venv
-    for source in re.findall(r"^COPY (\S+) ", d, re.M):
+    for source in re.findall(r"^COPY (?!--from)(\S+) ", d, re.M):
         assert (RACINE / source).exists(), f"COPY {source} : introuvable"
+
+
+def test_construction_en_deux_etapes() -> None:
+    """T21 : builder installe et télécharge ; runtime ne reçoit que le résultat."""
+    d = _lire("Dockerfile")
+    etapes = _etapes(d)
+    assert list(etapes) == ["builder", "runtime"]  # la dernière étape est l'image finale
+    builder, runtime = etapes["builder"], etapes["runtime"]
+    assert "pip install -r requirements.lock" in builder
+    assert "--mount=type=cache,target=/root/.cache/pip" in builder  # cache hors de l'image
+    assert "SentenceTransformer(" in builder
+    assert "pip install" not in runtime  # rien n'est installé dans l'image finale
+    assert "COPY --from=builder /opt/venv /opt/venv" in runtime
+    assert "COPY --from=builder /opt/huggingface /opt/huggingface" in runtime
+    assert d.startswith("# syntax=docker/dockerfile:1")  # BuildKit (cache de pip)
+
+
+def test_ordre_des_couches() -> None:
+    """Ce qui change le moins d'abord : modifier le code ne recopie pas les dépendances."""
+    runtime = _etapes(_lire("Dockerfile"))["runtime"]
+    ordre = ["COPY --from=builder /opt/venv", "COPY --from=builder /opt/huggingface",
+             "COPY data/sample", "COPY support_agent", "USER agent", "CMD "]
+    positions = [runtime.index(x) for x in ordre]
+    assert positions == sorted(positions)
+    # le nettoyage est dans la même instruction que ce qu'il nettoie (sinon les fichiers
+    # supprimés resteraient dans une couche précédente)
+    builder = _etapes(_lire("Dockerfile"))["builder"]
+    nettoyage = next(i for i in builder.split("\nRUN ") if "torch/include" in i)
+    assert "pip uninstall -y -q pip" in nettoyage and "-name tests" in nettoyage
 
 
 def test_dockerignore() -> None:
     lignes = set(_lire(".dockerignore").split())
     assert {".env", ".venv", ".git", "data/raw", "data/processed", "models", "tickets"} <= lignes
+    # T21 : contexte de construction réduit à ce que l'image utilise
+    assert {"windows", "setup.py", "MANIFEST.in", "requirements-dev.txt",
+            "requirements-dev.lock", "dist", "build"} <= lignes
 
 
 def test_lock_sans_cuda() -> None:

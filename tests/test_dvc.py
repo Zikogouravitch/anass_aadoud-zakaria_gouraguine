@@ -82,9 +82,21 @@ def test_etapes_dans_l_ordre() -> None:
         assert "models/support.joblib" in _chemins(etapes[etape]["deps"])
 
 
+def _suivis_par_dvc() -> set[str]:
+    """Chemins que DVC fournit (dvc pull / dvc repro) : absents d'un simple git clone."""
+    sorties = {s for e in DVC_YAML["stages"].values() for s in _chemins(e.get("outs", []))}
+    ajoutes = {str(f.relative_to(RACINE).with_suffix("")).replace("\\", "/")
+               for f in RACINE.rglob("*.dvc") if ".dvc" not in f.parent.parts}
+    return sorties | ajoutes
+
+
 def test_dependances_existent_et_parametres_declares() -> None:
+    suivis = _suivis_par_dvc()
+    assert "data/raw" in suivis  # données brutes : data/raw.dvc
     for nom, etape in DVC_YAML["stages"].items():
         for dep in _chemins(etape["deps"]):
+            if dep in suivis:  # fourni par DVC, pas par Git : la CI n'a qu'un git clone
+                continue
             assert (RACINE / dep).exists(), (nom, dep)
         for param in etape.get("params", []):
             section, cle = param.split(".")

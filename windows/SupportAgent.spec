@@ -35,7 +35,16 @@ for paquet in ("streamlit", "torch", "transformers", "tokenizers", "huggingface-
                "pydantic", "uvicorn", "altair", "pandas"):
     donnees += copy_metadata(paquet)  # versions vérifiées par importlib.metadata
 
-caches = (collect_submodules("support_agent") + collect_submodules("uvicorn")
+# Tous les modules du projet, lus dans les fichiers sources. collect_submodules sur le paquet
+# l'importait : sans « pip install -e . » (cas de la CI), il ne trouvait rien et
+# l'interface (support_agent.ui.*, importée seulement par app.py) manquait dans l'exe 1.0.0.
+# Seul le registre MLflow (outil de la CI, T20) reste dehors : il tirerait MLflow dans l'exe.
+HORS_EXE = {"support_agent.registre"}
+MODULES = sorted(
+    nom for nom in (".".join(p.relative_to(RACINE).with_suffix("").parts).removesuffix(".__init__")
+                    for p in (RACINE / "support_agent").rglob("*.py"))
+    if nom not in HORS_EXE)
+caches = (MODULES + collect_submodules("uvicorn")
           + collect_submodules("streamlit.runtime") + ["sklearn.svm", "sklearn.calibration"])
 
 a = Analysis(  # noqa: F821
@@ -47,6 +56,11 @@ a = Analysis(  # noqa: F821
               "torch.utils.tensorboard", "tensorboard", "torchvision", "jupyter", "notebook"],
     noarchive=False,
 )
+# Un module du projet absent de l'exe le casserait au lancement : la construction s'arrête.
+manquants = sorted(set(MODULES) - {nom for nom, *_ in a.pure})
+if manquants:
+    raise SystemExit(f"modules du projet absents de l'exe : {manquants}")
+print(f"exe : {len(MODULES)} modules du projet inclus")
 pyz = PYZ(a.pure)  # noqa: F821
 exe = EXE(  # noqa: F821
     pyz, a.scripts, [], exclude_binaries=True, name="SupportAgent", console=True,

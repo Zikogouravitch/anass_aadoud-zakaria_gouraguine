@@ -136,11 +136,44 @@ def test_recette_pyinstaller() -> None:
     for attendu in ('"data" / "sample"', '"data" / "eval"', '".streamlit" / "config.toml"',
                     '"support_agent/donnees/sample"', '"ui" / "app.py"', '"models"',
                     '"huggingface/hub"', 'collect_data_files("streamlit")',
-                    'collect_submodules("support_agent")', "console=True", "SupportAgent.ico"):
+                    "console=True", "SupportAgent.ico"):
         assert attendu in texte, attendu
     assert (RACINE / "windows" / "SupportAgent.ico").read_bytes()[:4] == b"\x00\x00\x01\x00"
     entree = (RACINE / "windows" / "SupportAgent.py").read_text(encoding="utf-8")
     assert "freeze_support()" in entree and "from support_agent.lanceur import main" in entree
+
+
+def _modules_de_la_recette() -> list[str]:
+    """Évalue l'affectation MODULES de la recette, comme PyInstaller (sans l'importer)."""
+    arbre = ast.parse(SPEC.read_text(encoding="utf-8"))
+    affectation = next(n for n in arbre.body if isinstance(n, ast.Assign)
+                       and any(isinstance(c, ast.Name) and c.id == "MODULES" for c in n.targets))
+    espace: dict[str, object] = {"RACINE": RACINE}
+    hors_exe = next(n for n in arbre.body if isinstance(n, ast.Assign)
+                    and any(isinstance(c, ast.Name) and c.id == "HORS_EXE" for c in n.targets))
+    exec(compile(ast.Module([hors_exe, affectation], []), str(SPEC), "exec"), espace)  # noqa: S102
+    return espace["MODULES"]  # type: ignore[return-value]
+
+
+def test_l_exe_contient_tous_les_modules_du_projet() -> None:
+    """Régression de l'exe 1.0.0 : l'interface (support_agent.ui.*) manquait, car
+    collect_submodules("support_agent") ne trouve rien quand le paquet n'est pas installé
+    (cas de la CI). La liste vient maintenant des fichiers, et la construction s'arrête
+    si un module du projet n'est pas dans l'exe."""
+    texte = SPEC.read_text(encoding="utf-8")
+    assert 'collect_submodules("support_agent")' not in texte
+    assert "manquants" in texte and "raise SystemExit" in texte
+    modules = _modules_de_la_recette()
+    attendus = {".".join(p.relative_to(RACINE).with_suffix("").parts).removesuffix(".__init__")
+                for p in (RACINE / "support_agent").rglob("*.py")}
+    # seul le registre MLflow (outil de la CI) reste hors de l'exe
+    assert set(modules) == attendus - {"support_agent.registre"}
+    for module in ("support_agent", "support_agent.ui", "support_agent.ui.composants",
+                   "support_agent.ui.client", "support_agent.ui.fichier",
+                   "support_agent.ui.statistiques", "support_agent.ui.style",
+                   "support_agent.api.main", "support_agent.lanceur"):
+        assert module in modules, module
+    assert not any(m.endswith("__init__") for m in modules)
 
 
 def test_l_exe_ne_livre_rien_de_prive() -> None:

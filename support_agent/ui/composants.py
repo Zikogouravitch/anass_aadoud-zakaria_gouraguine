@@ -223,6 +223,32 @@ def meta_prediction(prediction: dict[str, Any] | None, tentative: int = 0) -> st
     return f'<div class="sa-meta">{"".join(morceaux)}</div>'
 
 
+# T25 : d'où vient la réponse de l'agent
+REPLIS = {"abstention": "The knowledge base has no precise answer: here is the closest "
+                        "validated article.",
+          "indisponible": "The AI assistant is not available: here is the validated article.",
+          "refus": "The generated answer did not pass the safety checks: here is the "
+                   "validated article.",
+          "injection": "Your message contains instructions for the assistant: they were "
+                       "ignored, here is the validated article."}
+
+
+def sources_reponse(sources: Sequence[dict[str, Any]], generation: str) -> str:
+    """Sous la réponse : documents cités (réponse générée) ou raison du repli sur l'article."""
+    if generation == "reponse" and sources:
+        puces = "".join(
+            f'<span class="sa-chip" title="{esc(s.get("section", ""))}">'
+            f'<b>{esc(s.get("doc_id"))}</b>&nbsp;{esc(s.get("titre", ""))}</span>'
+            for s in sources)
+        return (f'<div class="sa-meta">{badge("AI answer", "accent", "auto_awesome")}'
+                f'<span class="sa-muted">Grounded in {len(sources)} source'
+                f'{"s" if len(sources) > 1 else ""}:</span>{puces}</div>')
+    if generation in REPLIS:
+        return (f'<div class="sa-meta">{badge("Validated article", "neutral", "verified")}'
+                f'<span class="sa-muted">{esc(REPLIS[generation])}</span></div>')
+    return ""
+
+
 def accueil_chat(nom: str) -> str:
     return (f'<div class="sa-hero"><div class="sa-hero-icon">{ic("support_agent")}</div>'
             f"<h2>How can I help you today, {esc(nom)}?</h2>"

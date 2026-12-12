@@ -84,6 +84,9 @@ class ChatReponse(BaseModel):
     actions: list[str] = []
     brouillon_ticket: dict[str, Any] | None = None
     ticket: dict[str, Any] | None = None
+    # T25 : réponse générée (RAG) : documents cités ; statut de la génération
+    sources: list[dict[str, Any]] = []
+    generation: str = ""
 
 
 class TicketCreation(BaseModel):

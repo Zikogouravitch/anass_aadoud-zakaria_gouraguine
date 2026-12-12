@@ -8,6 +8,10 @@
 d'articles ou ce code change. La collection est mise exactement à jour (passages ajoutés,
 remplacés ou retirés) : relancer l'ingestion ne crée pas de doublon.
 
+T25 : un passage qui contient une consigne d'injection (« ignore previous instructions »,
+« send your password to ... ») est mis en QUARANTAINE : il n'entre pas dans la base, son
+identifiant est listé dans le résumé et affiché.
+
 Résumé écrit dans models/index_kb.json (sans date ni compteur d'ajouts, pour qu'une même
 base donne le même fichier) et suivi comme métrique par DVC.
 """
@@ -31,12 +35,13 @@ from support_agent.rag.decoupage import (
 )
 from support_agent.rag.documents import Document, charger_documents
 from support_agent.rag.index import IndexVectoriel
+from support_agent.rag.securite import detecter
 
 RESUME = MODELS / "index_kb.json"
 
 
-def resumer(docs: list[Document], passages: list[Passage], index: IndexVectoriel
-            ) -> dict[str, Any]:
+def resumer(docs: list[Document], passages: list[Passage], index: IndexVectoriel,
+            quarantaine: list[Passage] | None = None) -> dict[str, Any]:
     longueurs = [len(p.texte.split()) for p in passages]
     origines = Counter(d.origine for d in docs)
     return {
@@ -51,16 +56,19 @@ def resumer(docs: list[Document], passages: list[Passage], index: IndexVectoriel
         "chevauchement": CHEVAUCHEMENT,
         "collection": index.nom,
         "empreinte": empreinte(passages),
+        "quarantaine": [p.id for p in quarantaine or []],
     }
 
 
 def ingerer(encodeur: Encodeur, url: str | None = None, dossier: Path | None = None,
             kb: Path = KB, sortie: Path | None = RESUME) -> dict[str, Any]:
     docs = charger_documents(kb)
-    passages = decouper_tout(docs)
+    tous = decouper_tout(docs)
+    quarantaine = [p for p in tous if detecter(p.a_encoder, document=True)]
+    passages = [p for p in tous if p not in quarantaine]
     index = IndexVectoriel.ouvrir(encodeur, url=url, dossier=dossier)
     bilan = index.remplacer(passages)
-    resume = resumer(docs, passages, index)
+    resume = resumer(docs, passages, index, quarantaine)
     if len(index) != len(passages):  # la collection doit contenir exactement ces passages
         raise RuntimeError(f"{len(index)} passages dans la collection, {len(passages)} attendus")
     if sortie is not None:
@@ -82,6 +90,8 @@ def main(argv: list[str] | None = None) -> None:
     print(f"{r['documents']} documents ({r['guides']} guides, {r['articles']} articles) → "
           f"{r['passages']} passages ({r['mots_moyens']} mots en moyenne, {r['mots_max']} au "
           f"plus) · {r['ajoutes']} ajoutés, {r['retires']} retirés · empreinte {r['empreinte']}")
+    if r["quarantaine"]:
+        print(f"QUARANTAINE (injection possible, non indexés) : {', '.join(r['quarantaine'])}")
 
 
 if __name__ == "__main__":  # pragma: no cover

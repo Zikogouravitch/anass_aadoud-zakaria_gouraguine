@@ -126,8 +126,8 @@ stages:
       size: 4373
     - path: support_agent/conversation.py
       hash: md5
-      md5: 14623a55ee767645bdb71495ad471dce
-      size: 19422
+      md5: ecc8b69ba3332a3db58fe2b0ebf5b895
+      size: 21881
     - path: support_agent/escalade.py
       hash: md5
       md5: 65d207f4862a3a732336d063809eb9b9
@@ -204,19 +204,23 @@ stages:
       size: 4572
     - path: support_agent/rag/index.py
       hash: md5
-      md5: 18d322410a32e3dc79a22cab1d196da1
-      size: 5958
+      md5: e9eec19e866ae555359188d55901bbe0
+      size: 6744
     - path: support_agent/rag/ingestion.py
       hash: md5
-      md5: c3efa2225d4c7857aef40b1b754de8c6
-      size: 4002
+      md5: 9bef83682d168a40d742851fbdf9ed89
+      size: 4650
+    - path: support_agent/rag/securite.py
+      hash: md5
+      md5: e3753a4adfa2f681843065862afcbe3e
+      size: 5656
     outs:
     - path: data/chroma
       hash: md5
-      md5: e97bc62881499d43d591e8b13260573b.dir
-      size: 3068068
+      md5: a6043e347787d13ed14e8ede00b29ee5.dir
+      size: 1527972
       nfiles: 5
     - path: models/index_kb.json
       hash: md5
-      md5: 0f8e57697e0629cf5edb9e7d42bd01f2
-      size: 410
+      md5: 88a461a058a55f03a11edcd877f5d9de
+      size: 431

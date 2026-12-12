@@ -17,5 +17,6 @@
   "max_mots": 90,
   "chevauchement": 15,
   "collection": "base_connaissances",
-  "empreinte": "ee6917a22d47"
+  "empreinte": "ee6917a22d47",
+  "quarantaine": []
 }

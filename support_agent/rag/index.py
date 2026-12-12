@@ -112,6 +112,18 @@ class IndexVectoriel:
         return {"passages": len(passages), "ajoutes": len(set(ids) - anciens),
                 "retires": len(retires)}
 
+    def section(self, doc_id: str, section: str) -> list[Trouve]:
+        """Passages d'une section d'un document, dans l'ordre (score 1 : choisis, pas
+        trouvés par similarité)."""
+        r = self._collection.get(where={"$and": [{"doc_id": doc_id}, {"section": section}]},
+                                 include=["documents", "metadatas"])
+        trouves = [Trouve(ident, str(m["doc_id"]), str(m["titre"]), str(m["section"]),
+                          str(m["categorie"]), str(m["origine"]), str(m.get("source", "")),
+                          doc, 1.0)
+                   for ident, doc, m in zip(r["ids"], r["documents"], r["metadatas"],
+                                            strict=True)]
+        return sorted(trouves, key=lambda t: int(t.id.rsplit("#", 1)[1]))
+
     def chercher(self, texte: str, k: int = 4, categorie: str | None = None,
                  vecteur: np.ndarray | None = None) -> list[Trouve]:
         """Les `k` passages les plus proches (similarité cosinus), éventuellement d'une

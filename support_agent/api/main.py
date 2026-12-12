@@ -55,6 +55,7 @@ from support_agent.conversation import Action, Conversation, Etat, Extracteur, M
 from support_agent.encodeur import charger_encodeur
 from support_agent.extraction import extraire
 from support_agent.modele import ModeleSupport
+from support_agent.rag.generation import Generateur
 from support_agent.rag.index import COMMANDE_INGESTION, IndexIndisponible, IndexVectoriel
 from support_agent.rag.llm import ClientOllama
 from support_agent.securite import TechnicienDep, Utilisateur, UtilisateurDep, creer_jeton
@@ -74,10 +75,12 @@ class Services:
                  conversations: Conversations | None = None,
                  tickets: Tickets | None = None, avis: AvisEmployes | None = None,
                  comptes: Comptes | None = None, index: IndexVectoriel | None = None,
-                 extracteur: Extracteur | None = None) -> None:
+                 extracteur: Extracteur | None = None,
+                 generateur: Generateur | None = None) -> None:
         self._modele = modele
         self._index = index
         self._extracteur = extracteur
+        self._generateur = generateur
         self._verrou = threading.Lock()
         self._verrou_index = threading.Lock()
         self.conversations = conversations if conversations is not None else Conversations()
@@ -128,8 +131,20 @@ class Services:
             self._extracteur = lambda description: extraire(description, client)
         return self._extracteur
 
+    @property
+    def generateur(self) -> Generateur | None:
+        """T25 : réponses RAG si OLLAMA_ACTIVE=true ET la base vectorielle est prête ; sinon
+        None (articles, comme en 1.0.0) et on réessaie au message suivant."""
+        if self._generateur is None and get_settings().ollama_active:
+            try:
+                index = self.index
+            except HTTPException:
+                return None
+            self._generateur = Generateur(index, ClientOllama())
+        return self._generateur
+
     def moteur(self) -> Moteur:
-        return Moteur(self.modele, self.tickets, self.extracteur)
+        return Moteur(self.modele, self.tickets, self.extracteur, self.generateur)
 
     def ticket(self, ident: str, qui: Utilisateur) -> Ticket:
         """Le ticket, si l'utilisateur y a droit (sinon 404, comme pour les conversations)."""
@@ -176,8 +191,9 @@ def refus() -> Iterator[None]:
 def creer_app(modele: Modele | None = None, conversations: Conversations | None = None,
               tickets: Tickets | None = None, avis: AvisEmployes | None = None,
               comptes: Comptes | None = None, index: IndexVectoriel | None = None,
-              extracteur: Extracteur | None = None) -> FastAPI:
-    svc = Services(modele, conversations, tickets, avis, comptes, index, extracteur)
+              extracteur: Extracteur | None = None,
+              generateur: Generateur | None = None) -> FastAPI:
+    svc = Services(modele, conversations, tickets, avis, comptes, index, extracteur, generateur)
 
     @asynccontextmanager
     async def cycle_de_vie(_: FastAPI) -> AsyncIterator[None]:

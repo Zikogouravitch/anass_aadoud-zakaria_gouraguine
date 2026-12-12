@@ -388,6 +388,36 @@ L'API expose `GET /kb/recherche?q=...&k=4&categorie=reseau` (connexion requise) 
 
 L'étape `index` du pipeline DVC (`dvc repro`) refait l'ingestion quand un guide, la base d'articles ou le code de découpage change, sans toucher au modèle ; son résumé est dans `models/index_kb.json`. Le paquet `.whl` livre les guides ; l'exécutable Windows ne livre pas ChromaDB (la recherche y répond « indisponible », le chat marche comme en 1.0.0).
 
+## Réponses générées avec citations (RAG, T25)
+
+Avec `OLLAMA_ACTIVE=true` et la base vectorielle prête, le **1er essai** de l'agent n'est plus l'article seul : le LLM local rédige des étapes à partir des passages retrouvés dans ChromaDB, et **chaque étape cite sa source**. Rien n'est montré sans contrôle :
+
+| Contrôle | Règle |
+| --- | --- |
+| Contexte | passages de la catégorie prédite (sinon de toute la base) ; un article trouvé par ses symptômes apporte ses **étapes** |
+| Format | schéma JSON imposé (`ReponseGeneree` : étapes avec leur source, condition d'appel au technicien, `repond`), tous les champs obligatoires |
+| Citations | une étape qui cite un document absent du contexte est retirée |
+| Fidélité | une étape dont moins de 60 % des mots viennent du passage cité est retirée |
+| Abstention | aucun passage assez proche, `repond: false`, ou aucune étape valide : **l'article validé est proposé**, comme en 1.0.0 |
+| Sortie | refusée si elle contient une adresse web absente du contexte, une demande de mot de passe ou de code, une consigne d'injection, ou le jeton témoin du message système |
+
+Le parcours ne change pas : « Not solved » propose l'article suivant, puis l'escalade (les sources citées comptent comme déjà essayées). L'interface affiche *AI answer · Grounded in N sources* avec les documents cités, ou la raison du repli sur l'article.
+
+### Protection contre l'injection de prompt
+
+| Chemin | Défense |
+| --- | --- |
+| Directe (message du chat) | motifs connus en anglais et en français (« ignore previous instructions », « you are now », « developer mode », fausses balises `<system>`, `[INST]`…), après normalisation Unicode (lettres pleine chasse, caractères invisibles) : le message ne va pas au LLM, ni pour la réponse ni pour le brouillon de ticket |
+| Indirecte (documents) | à l'ingestion, un passage qui contient une consigne ou ordonne d'envoyer un secret (« send your password to … ») est mis en **quarantaine** (non indexé, listé dans `models/index_kb.json`) |
+| Séparation des rôles | consignes dans le message système seulement ; contexte et question entre balises, présentés comme des données ; les balises écrites par l'utilisateur ou un document sont désarmées |
+| Sortie | schéma, citations, fidélité et contrôle de sécurité ci-dessus |
+| Moindre privilège | le LLM n'a aucun outil : il ne lit ni ne modifie tickets, comptes ou fichiers |
+
+```powershell
+python -m support_agent.rag.generation "My VPN keeps disconnecting every 10 minutes"   # réponse, sources, statut
+$env:OLLAMA_ACTIVE="true"; docker compose --profile rag --profile llm up -d          # tout dans Docker
+```
+
 ## Gestion des tickets (T24)
 
 | Élément | Règle |

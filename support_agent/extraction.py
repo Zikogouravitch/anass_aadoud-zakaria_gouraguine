@@ -31,6 +31,7 @@ from typing import Any, Literal, Protocol
 from pydantic import BaseModel, Field
 
 from support_agent.rag.llm import ClientOllama, LLMIndisponible, SortieInvalide
+from support_agent.rag.securite import detecter, neutraliser
 
 LONGUEUR_RESUME = 100
 SYSTEME = (
@@ -135,10 +136,12 @@ def verifier(faits: FaitsTicket, description: str) -> dict[str, Any]:
 
 def extraire(description: str, llm: LLM | None) -> dict[str, Any]:
     """Résumé et détails du ticket ; `source` dit d'où ils viennent (llm ou regles)."""
-    if llm is not None and description.strip():
+    # T25 : un message qui contient une injection ne va pas au LLM (règles seulement)
+    if llm is not None and description.strip() and not detecter(description):
         try:
             faits = llm.structure([{"role": "system", "content": SYSTEME},
-                                   {"role": "user", "content": description}], FaitsTicket)
+                                   {"role": "user", "content": neutraliser(description)}],
+                                  FaitsTicket)
         except (LLMIndisponible, SortieInvalide):
             pass  # repli : les règles, le ticket reste possible
         else:

@@ -18,6 +18,11 @@ sont dans `escalade.py`.
 T24 : un `extracteur` (LLM en sortie structurée, `extraction.py`) peut ajouter au brouillon
 un résumé et les faits de la conversation (appareil, message d'erreur, depuis quand...).
 Il est appelé une fois par description ; sans lui, le résumé vient des règles.
+
+T25 : un `generateur` (RAG, `rag/generation.py`) peut remplacer, au 1er essai, les étapes de
+l'article par une réponse générée à partir de la base vectorielle, chaque étape citant sa
+source. Si la génération s'abstient, échoue ou est refusée, l'article validé est proposé
+comme avant : le parcours (essais, escalade) ne change pas.
 """
 
 from __future__ import annotations
@@ -41,6 +46,7 @@ from support_agent.escalade import (
 )
 from support_agent.extraction import resume_par_regles
 from support_agent.modele import Prediction
+from support_agent.rag.generation import Generation
 from support_agent.tickets import Tickets
 
 MAX_PRECISIONS = 1
@@ -48,6 +54,10 @@ MAX_PRECISIONS = 1
 
 class Modele(Protocol):
     def predire(self, texte: str, k: int = 3) -> Prediction: ...
+
+
+class Generateur(Protocol):
+    def repondre(self, question: str, categorie: str | None = None) -> Generation: ...
 
 
 class Etat(StrEnum):
@@ -152,6 +162,7 @@ class Conversation:
     auteur: str | None = None  # nom du compte qui a ouvert la conversation (T15)
     historique: list[Tour] = field(default_factory=list)
     faits: dict[str, Any] | None = None  # T24 : résumé et détails extraits (une fois)
+    generations: list[dict[str, Any]] = field(default_factory=list)  # T25 : statut, raisons
 
     def en_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -178,6 +189,9 @@ class Reponse:
     actions: list[str] = field(default_factory=list)
     brouillon_ticket: dict[str, Any] | None = None
     ticket: dict[str, Any] | None = None
+    # T25 : documents cités par la réponse générée, et d'où vient la réponse
+    sources: list[dict[str, Any]] = field(default_factory=list)
+    generation: str = ""  # vide : article ; sinon statut de la génération RAG
 
 
 Extracteur = Callable[[str], dict[str, Any]]
@@ -185,10 +199,12 @@ Extracteur = Callable[[str], dict[str, Any]]
 
 class Moteur:
     def __init__(self, modele: Modele, tickets: Tickets | None = None,
-                 extracteur: Extracteur | None = None) -> None:
+                 extracteur: Extracteur | None = None,
+                 generateur: Generateur | None = None) -> None:
         self.modele = modele
         self.tickets = tickets
         self.extracteur = extracteur
+        self.generateur = generateur
 
     # -- point d'entrée -------------------------------------------------------------
     def repondre(self, conv: Conversation, message: str | None = None,
@@ -280,16 +296,42 @@ class Moteur:
             return self._escalader(conv, Motif.INDETERMINE)
         return self._proposer(conv, p.articles[0])
 
+    def _generer(self, conv: Conversation, article: dict[str, Any]) -> Reponse | None:
+        """T25 : 1er essai généré par le RAG ; None si l'article doit être proposé."""
+        if self.generateur is None or conv.tentatives != 0:
+            return None
+        categorie = (conv.prediction or {}).get("categorie")
+        g = self.generateur.repondre(" ".join(conv.description), categorie)
+        conv.generations.append({"statut": g.statut, "raisons": g.raisons[:3],
+                                 "duree_s": g.duree_s})
+        if not g.ok:
+            return None
+        conv.tentatives += 1
+        for ident in [article["id"], *(s["doc_id"] for s in g.sources)]:
+            if ident not in conv.articles_proposes:  # sources essayées : pas reproposées
+                conv.articles_proposes.append(ident)
+        texte = g.texte() + "\n\nDid this solve your problem?"
+        return Reponse(conv.id, Etat.SOLUTION_PROPOSEE, texte, prediction=conv.prediction,
+                       tentative=conv.tentatives, actions=self._actions(Etat.SOLUTION_PROPOSEE),
+                       sources=g.sources, generation=g.statut)
+
     def _proposer(self, conv: Conversation, article: dict[str, Any]) -> Reponse:
+        generee = self._generer(conv, article)
+        if generee is not None:
+            return generee
         conv.tentatives += 1
         conv.articles_proposes.append(article["id"])
         intro = ("Let's try this" if conv.tentatives == 1
                  else "Sorry it didn't work. Let's try another solution")
         texte = f"{intro} ({article['id']}, {article['titre']}):\n" + _etapes(article)
         texte += "\n\nDid this solve your problem?"
+        # T25 : si la génération vient d'être tentée, on dit pourquoi l'article la remplace
+        repli = (conv.generations[-1]["statut"]
+                 if self.generateur is not None and conv.tentatives == 1 and conv.generations
+                 else "")
         return Reponse(conv.id, Etat.SOLUTION_PROPOSEE, texte, prediction=conv.prediction,
                        article=article, tentative=conv.tentatives,
-                       actions=self._actions(Etat.SOLUTION_PROPOSEE))
+                       actions=self._actions(Etat.SOLUTION_PROPOSEE), generation=repli)
 
     def _essai_suivant(self, conv: Conversation) -> Reponse:
         suivant = next((a for a in conv.candidats if a["id"] not in conv.articles_proposes),

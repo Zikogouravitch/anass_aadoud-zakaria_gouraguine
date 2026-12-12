@@ -225,6 +225,9 @@ def fil_de_discussion(s: Any) -> str:
             if i == derniere and s.derniere:
                 meta = ui.meta_prediction(s.derniere.get("prediction"),
                                           s.derniere.get("tentative") or 0)
+                # T25 : sources de la réponse générée, ou pourquoi c'est l'article
+                meta += ui.sources_reponse(s.derniere.get("sources") or [],
+                                           s.derniere.get("generation") or "")
             messages.append(ui.message_agent(texte, article, meta))
     return ui.fil(messages)
 

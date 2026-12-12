@@ -77,6 +77,7 @@ stages:
       - support_agent/rag/decoupage.py
       - support_agent/rag/index.py
       - support_agent/rag/ingestion.py
+      - support_agent/rag/securite.py
       - support_agent/encodeur.py
     outs:
       - data/chroma:

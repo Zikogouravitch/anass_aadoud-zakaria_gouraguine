@@ -110,6 +110,15 @@ class TicketReponse(BaseModel):
     maj_le: str
     auteur: str = ""
     note: str
+    # T24 : gestion du ticket
+    assigne: str = ""
+    echeance: str = ""
+    pris_en_charge_le: str = ""
+    resolu_le: str = ""
+    en_retard: bool = False
+    historique: list[dict[str, str]] = []
+    resume: str = ""
+    details: dict[str, Any] = {}
 
 
 class AssistRequete(BaseModel):
@@ -164,8 +173,27 @@ class AvisReponse(BaseModel):
 
 
 class MajTicket(BaseModel):
-    statut: Statut
+    """Mise à jour par un technicien : statut (transitions contrôlées), note, assignation
+    (nom d'un technicien ; vide : remis dans la file). Au moins un des trois."""
+
+    statut: Statut | None = None
     note: str = Field(default="", max_length=TAILLE_MAX)
+    assigne: str | None = Field(default=None, max_length=64)
+
+    @model_validator(mode="after")
+    def quelque_chose(self) -> MajTicket:
+        if self.statut is None and self.assigne is None and not self.note.strip():
+            raise ValueError("rien à changer : statut, note ou assigne")
+        return self
+
+
+class CommentaireRequete(BaseModel):
+    texte: str = Field(min_length=1, max_length=1000)
+
+
+class ReouvertureRequete(BaseModel):
+    raison: str = Field(min_length=3, max_length=1000,
+                        examples=["The VPN drops again since this morning"])
 
 
 class ConnexionRequete(BaseModel):

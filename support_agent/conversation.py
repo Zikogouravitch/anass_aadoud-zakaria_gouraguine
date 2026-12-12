@@ -14,12 +14,17 @@ Parcours d'un incident :
 L'escalade produit un brouillon de ticket pré-rempli ; le ticket n'est créé qu'après
 confirmation explicite de l'employé (action `confirmer_ticket`). Les règles d'escalade
 sont dans `escalade.py`.
+
+T24 : un `extracteur` (LLM en sortie structurée, `extraction.py`) peut ajouter au brouillon
+un résumé et les faits de la conversation (appareil, message d'erreur, depuis quand...).
+Il est appelé une fois par description ; sans lui, le résumé vient des règles.
 """
 
 from __future__ import annotations
 
 import re
 import uuid
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -34,6 +39,7 @@ from support_agent.escalade import (
     motif_immediat,
     priorite_ticket,
 )
+from support_agent.extraction import resume_par_regles
 from support_agent.modele import Prediction
 from support_agent.tickets import Tickets
 
@@ -145,6 +151,7 @@ class Conversation:
     ticket_id: str | None = None
     auteur: str | None = None  # nom du compte qui a ouvert la conversation (T15)
     historique: list[Tour] = field(default_factory=list)
+    faits: dict[str, Any] | None = None  # T24 : résumé et détails extraits (une fois)
 
     def en_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -173,10 +180,15 @@ class Reponse:
     ticket: dict[str, Any] | None = None
 
 
+Extracteur = Callable[[str], dict[str, Any]]
+
+
 class Moteur:
-    def __init__(self, modele: Modele, tickets: Tickets | None = None) -> None:
+    def __init__(self, modele: Modele, tickets: Tickets | None = None,
+                 extracteur: Extracteur | None = None) -> None:
         self.modele = modele
         self.tickets = tickets
+        self.extracteur = extracteur
 
     # -- point d'entrée -------------------------------------------------------------
     def repondre(self, conv: Conversation, message: str | None = None,
@@ -301,9 +313,18 @@ class Moteur:
         return Reponse(conv.id, Etat.TICKET_CREE, texte, prediction=conv.prediction,
                        tentative=conv.tentatives, ticket=t.en_dict())
 
+    def _structurer(self, conv: Conversation) -> None:
+        """T24 : faits du ticket extraits une fois par description (le LLM coûte ~1 s)."""
+        description = " ".join(conv.description)
+        if self.extracteur is None or not description:
+            return
+        if conv.faits is None or conv.faits.get("_description") != description:
+            conv.faits = {**self.extracteur(description), "_description": description}
+
     def _escalader(self, conv: Conversation, motif: Motif,
                    article: dict[str, Any] | None = None) -> Reponse:
         conv.motif_escalade = motif
+        self._structurer(conv)
         if article is not None and article["id"] not in conv.articles_proposes:
             conv.articles_proposes.append(article["id"])
         textes = {
@@ -330,6 +351,7 @@ class Moteur:
         conv.description, conv.articles_proposes, conv.candidats = [], [], []
         conv.prediction, conv.motif_escalade, conv.ticket_id = None, None, None
         conv.tentatives = conv.precisions = 0
+        conv.faits = None
 
     @staticmethod
     def _actions(etat: Etat) -> list[str]:
@@ -362,6 +384,8 @@ def brouillon(conv: Conversation) -> dict[str, Any]:
         categorie = INDETERMINE
     critique = bool(p.get("critique"))
     prio = priorite_ticket(p.get("priorite"), critique, conv.motif_escalade)
+    description = " ".join(conv.description)
+    faits = conv.faits or {}
     return {
         "conversation_id": conv.id,
         "categorie": categorie,
@@ -371,8 +395,12 @@ def brouillon(conv: Conversation) -> dict[str, Any]:
         "groupe": groupe(categorie),
         "delai": delai(prio),
         "motif": conv.motif_escalade.value if conv.motif_escalade else None,
-        "description": " ".join(conv.description),
+        "description": description,
         "articles_essayes": list(conv.articles_proposes),
         "tentatives": conv.tentatives,
         "auteur": conv.auteur or "",
+        # T24 : résumé et faits (LLM en sortie structurée, sinon règles)
+        "resume": faits.get("resume") or resume_par_regles(description),
+        "details": dict(faits.get("details") or {}),
+        "source_resume": faits.get("source", "regles"),
     }

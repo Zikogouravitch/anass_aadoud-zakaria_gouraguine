@@ -3,7 +3,8 @@
     streamlit run support_agent/ui/app.py     # l'API doit tourner (API_URL dans .env)
 
 Connexion obligatoire (T15). L'employé voit Chat et Track a ticket ; le technicien voit
-aussi A file of tickets et Statistics. Le jeton est gardé dans la session du navigateur.
+aussi Ticket queue (T24), A file of tickets et Statistics. Le jeton est gardé dans la
+session du navigateur.
 
 Design (T18) : navigation dans la barre latérale, thème clair / sombre (bouton, mémorisé),
 styles dans `style.py`, composants HTML dans `composants.py`. Ce fichier ne fait que la
@@ -19,6 +20,7 @@ import streamlit as st
 from support_agent.ui import composants as ui
 from support_agent.ui.client import ClientAPI, ErreurAPI, ErreurAuthentification
 from support_agent.ui.fichier import onglet_fichier
+from support_agent.ui.file_tickets import onglet_file
 from support_agent.ui.statistiques import onglet_statistiques
 from support_agent.ui.style import appliquer, basculer_theme, theme_courant
 
@@ -26,6 +28,7 @@ TITRE = "IT support agent"
 # page -> (libellé, icône, réservée aux techniciens)
 PAGES = {"chat": ("Chat", ":material/forum:", False),
          "suivi": ("Track a ticket", ":material/manage_search:", False),
+         "tickets": ("Ticket queue", ":material/inbox:", True),
          "fichier": ("A file of tickets", ":material/table_view:", True),
          "stats": ("Statistics", ":material/monitoring:", True)}
 # action -> (libellé, icône, bouton principal ?)
@@ -277,16 +280,86 @@ def onglet_chat() -> None:
 
 # --- page Track a ticket ------------------------------------------------------------------
 
+def mes_tickets() -> None:
+    """T24 : les tickets de l'utilisateur, un clic pour les suivre."""
+    try:
+        tickets = client().mes_tickets()
+    except ErreurAuthentification as e:
+        deconnecter(str(e))
+        st.rerun()
+    except ErreurAPI:
+        return  # liste de confort : la recherche par numéro affichera l'erreur s'il y en a une
+    if not tickets:
+        return
+    with st.container(key="card-mes-tickets"):
+        st.html(ui.titre_carte("My tickets", "confirmation_number",
+                               "Tickets you created, most urgent first"))
+        with st.container(horizontal=True):
+            for t in tickets[:12]:
+                libelle = f"{t['id']} · {ui.STATUTS.get(t['statut'], (t['statut'],))[0]}"
+                st.button(libelle, key=f"mien-{t['id']}", on_click=suivre, args=(t["id"],),
+                          icon=":material/alarm:" if t.get("en_retard") else None)
+
+
+def agir_sur_ticket(action: str, ident: str) -> None:
+    """Commentaire ou réouverture depuis la page de suivi (texte lu dans la session)."""
+    texte = str(st.session_state.get(f"{action}-{ident}", "")).strip()
+    if not texte:
+        st.session_state.erreur_suivi = "Please write a message first."
+        return
+    try:
+        if action == "commentaire":
+            client().commenter(ident, texte)
+        else:
+            client().rouvrir(ident, texte)
+    except ErreurAuthentification as e:
+        deconnecter(str(e))
+        return
+    except ErreurAPI as e:
+        st.session_state.erreur_suivi = str(e)
+        return
+    st.session_state.erreur_suivi = None
+    st.session_state[f"{action}-{ident}"] = ""
+    suivre(ident)  # recharge la fiche à jour
+
+
+def zone_echanges(t: dict[str, Any]) -> None:
+    """T24 : commenter, et rouvrir un ticket résolu (l'auteur, 7 jours)."""
+    if t["statut"] == "ferme":
+        return
+    reouvrable = t["statut"] == "resolu" and t.get("auteur") == st.session_state.get("nom")
+    colonnes = st.columns(2 if reouvrable else 1, gap="medium")
+    with colonnes[0], st.container(key="card-commenter"):
+        st.html(ui.titre_carte("Add a comment", "chat", "The technician sees it in the ticket"))
+        st.text_area("Comment", key=f"commentaire-{t['id']}", max_chars=1000,
+                     label_visibility="collapsed")
+        st.button("Send", icon=":material/send:", key=f"envoyer-commentaire-{t['id']}",
+                  on_click=agir_sur_ticket, args=("commentaire", t["id"]))
+    if reouvrable:
+        with colonnes[1], st.container(key="card-rouvrir"):
+            st.html(ui.titre_carte("Still not working?", "replay",
+                                   "Reopen within 7 days of the resolution"))
+            st.text_area("Reason", key=f"rouvrir-{t['id']}", max_chars=1000,
+                         label_visibility="collapsed", placeholder="What happens again?")
+            st.button("Reopen the ticket", icon=":material/replay:", key=f"rouvrir-btn-{t['id']}",
+                      type="primary", on_click=agir_sur_ticket, args=("rouvrir", t["id"]))
+    if st.session_state.get("erreur_suivi"):
+        st.error(st.session_state.erreur_suivi, icon=":material/error:")
+
+
 def onglet_suivi() -> None:
     _etat()
     st.html(ui.entete("Track a ticket", "Follow the progress of a ticket with its number."))
+    mes_tickets()
     with st.container(key="card-recherche"), st.form("suivi", border=False):
         champ, bouton = st.columns([4, 1], vertical_alignment="bottom")
         ident = champ.text_input("Ticket number", placeholder="INC-00001", key="numero_ticket")
         envoye = bouton.form_submit_button("Track", icon=":material/search:", type="primary",
                                            width="stretch")
     auto = st.session_state.pop("suivi_auto", False)
-    if not ((envoye or auto) and ident.strip()):
+    if (envoye or auto) and ident.strip():  # T24 : le ticket reste affiché entre deux clics
+        st.session_state.ticket_affiche = ident.strip().upper()
+    if not ident.strip() or st.session_state.get("ticket_affiche") != ident.strip().upper():
         st.html(ui.vide("confirmation_number", "Enter a ticket number",
                         "You received it when the ticket was created, e.g. INC-00001."))
         return
@@ -299,6 +372,7 @@ def onglet_suivi() -> None:
         st.error(str(e), icon=":material/error:")
         return
     st.html(ui.suivi_ticket(t))
+    zone_echanges(t)
 
 
 # --- assemblage ---------------------------------------------------------------------------
@@ -319,6 +393,8 @@ def main() -> None:
         onglet_chat()
     elif page == "suivi":
         onglet_suivi()
+    elif page == "tickets":
+        onglet_file(client(), str(st.session_state.get("nom")))
     elif page == "fichier":
         onglet_fichier(client())
     else:

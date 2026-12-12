@@ -262,8 +262,79 @@ def brouillon_ticket(b: dict[str, Any]) -> str:
         + _champ("Reason", MOTIFS.get(b.get("motif") or "", b.get("motif") or "—"), "info")
         + _champ("Articles tried", _articles(b.get("articles_essayes") or []), "menu_book",
                  brut=True)
-        + '</div><div class="sa-section-label">Description</div>'
+        + "</div>" + _resume_et_faits(b)
+        + '<div class="sa-section-label">Description</div>'
         f'<div class="sa-quote">{esc(b.get("description", ""))}</div></div>')
+
+
+# T24 : faits extraits de la conversation (LLM en sortie structurée, sinon règles)
+FAITS = {"appareil": ("Device or app", "devices"),
+         "message_erreur": ("Error message", "error"),
+         "depuis": ("Since", "event"),
+         "personnes_touchees": ("People affected", "group"),
+         "deja_essaye": ("Already tried", "checklist")}
+PERSONNES = {"moi": "Only me", "plusieurs": "Several colleagues",
+             "tout_le_monde": "Everybody"}
+
+
+def details_ticket(details: dict[str, Any]) -> str:
+    champs = []
+    for cle, (libelle, icone) in FAITS.items():
+        valeur = details.get(cle)
+        if not valeur:
+            continue
+        if cle == "deja_essaye":
+            champs.append(_champ(libelle, "".join(f'<span class="sa-chip">{esc(e)}</span>'
+                                                  for e in valeur), icone, brut=True))
+        else:
+            champs.append(_champ(libelle, PERSONNES.get(str(valeur), str(valeur)), icone))
+    return f'<div class="sa-fields" style="margin-top:0">{"".join(champs)}</div>' if champs else ""
+
+
+def _resume_et_faits(b: dict[str, Any]) -> str:
+    if not b.get("resume"):
+        return ""
+    source = (badge("AI-drafted", "accent", "auto_awesome")
+              if b.get("source_resume") == "llm" else "")
+    return ('<div class="sa-section-label">Summary</div>'
+            f'<div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">'
+            f'<b>{esc(b["resume"])}</b>{source}</div>'
+            + details_ticket(b.get("details") or {}))
+
+
+def badge_retard() -> str:
+    return badge("Overdue", "danger", "alarm")
+
+
+ACTIONS_HISTORIQUE = {"creation": ("Created", "add_circle"),
+                      "statut": ("Status changed", "swap_horiz"),
+                      "assignation": ("Assigned", "person"),
+                      "note": ("Technician note", "engineering"),
+                      "commentaire": ("Comment", "chat"),
+                      "reouverture": ("Reopened by the employee", "replay")}
+
+
+def historique(evenements: Sequence[dict[str, Any]]) -> str:
+    """Journal du ticket, le plus récent en haut : qui, quand, quoi."""
+    if not evenements:
+        return '<span class="sa-muted">No history yet</span>'
+    lignes = []
+    for e in reversed(evenements):
+        libelle, icone = ACTIONS_HISTORIQUE.get(e.get("action", ""), (e.get("action"), "info"))
+        quoi = esc(libelle)
+        if e.get("action") in {"statut", "reouverture"} and e.get("vers"):
+            quoi += f" : {esc(STATUTS.get(e.get('de', ''), (e.get('de'),))[0] or '—')} → "
+            quoi += esc(STATUTS.get(e["vers"], (e["vers"],))[0])
+        elif e.get("action") == "assignation":
+            quoi = f"Assigned to {esc(e.get('vers') or 'nobody (back in the queue)')}"
+        texte = f'<div class="sa-quote" style="margin-top:.3rem">{esc(e["texte"])}</div>' \
+            if e.get("texte") else ""
+        lignes.append(
+            f'<div style="display:flex;gap:.6rem;padding:.5rem 0;'
+            f'border-bottom:1px solid var(--sa-border)">{ic(icone)}<div style="flex:1">'
+            f'<div><b>{quoi}</b></div><div class="sa-card-sub">{esc(_date(e.get("date")))}'
+            f' · {esc(e.get("auteur") or "—")}</div>{texte}</div></div>')
+    return "".join(lignes)
 
 
 def ticket_cree(t: dict[str, Any]) -> str:
@@ -304,12 +375,15 @@ def _date(iso: str | None) -> str:
 
 
 def suivi_ticket(t: dict[str, Any]) -> str:
-    badges = badge_statut(t["statut"]) + (badge_critique() if t.get("critique") else "")
+    badges = (badge_statut(t["statut"]) + (badge_critique() if t.get("critique") else "")
+              + (badge_retard() if t.get("en_retard") else ""))
     entete_ticket = (
         '<div class="sa-card"><div class="sa-ticket-head"><div>'
         '<div class="sa-card-sub">Ticket</div>'
-        f'<div class="sa-ticket-id">{esc(t["id"])}</div></div>'
-        f'<div class="sa-badges">{badges}</div></div>'
+        f'<div class="sa-ticket-id">{esc(t["id"])}</div>'
+        + (f'<div style="font-weight:600;margin-top:.15rem">{esc(t["resume"])}</div>'
+           if t.get("resume") else "")
+        + f'</div><div class="sa-badges">{badges}</div></div>'
         + chronologie(t["statut"])
         + '<div class="sa-card-sub" style="margin-top:.6rem">'
         f'Created {esc(_date(t.get("cree_le")))}'
@@ -319,23 +393,31 @@ def suivi_ticket(t: dict[str, Any]) -> str:
              + _champ("Team", str(t.get("groupe", "—")), "groups")
              + _champ("Response time", str(t.get("delai", "—")), "schedule")
              + _champ("Category", badge_categorie(t.get("categorie")), "category", brut=True)
+             + _champ("Assigned to", str(t.get("assigne") or "Not assigned yet"), "person")
+             + _champ("Due by", _date(t.get("echeance")), "alarm")
              + "</div>")
     alerte = (f'<div style="margin-top:.85rem">'
               f'{encadre("Critical incident: handled first.", "danger", "warning")}</div>'
               if t.get("critique") else "")
-    description = carte("Description", f'<div class="sa-quote">{esc(t.get("description"))}</div>'
-                        f'<div class="sa-section-label">Articles tried</div>'
+    faits = details_ticket(t.get("details") or {})
+    description = carte("Description",
+                        f'<div class="sa-quote">{esc(t.get("description"))}</div>'
+                        + (f'<div class="sa-section-label">Facts</div>{faits}' if faits else "")
+                        + '<div class="sa-section-label">Articles tried</div>'
                         f'{_articles(t.get("articles_essayes") or [])}'
-                        f'<div class="sa-section-label">Reason</div><div>'
+                        '<div class="sa-section-label">Reason</div><div>'
                         f'{esc(MOTIFS.get(t.get("motif") or "", t.get("motif") or "—"))}</div>',
                         "description")
     note = ""
     if t.get("note"):
         note = carte("Technician note", f'<div class="sa-quote">{esc(t["note"])}</div>',
                      "engineering")
+    journal = carte("History", historique(t.get("historique") or []), "history",
+                    "Every change, with its date and author")
     return (entete_ticket + alerte + infos
             + f'<div class="sa-grid {"sa-grid-2" if note else ""}" style="margin-top:.85rem">'
-            + description + note + "</div>")
+            + description + note + "</div>"
+            + f'<div style="margin-top:.85rem">{journal}</div>')
 
 
 # --- tableau -----------------------------------------------------------------------------

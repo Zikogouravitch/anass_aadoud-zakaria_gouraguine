@@ -72,6 +72,8 @@ def stats_vides(monkeypatch: pytest.MonkeyPatch) -> None:
     from support_agent.ui.client import ClientAPI
 
     monkeypatch.setattr(ClientAPI, "stats", lambda self: calculer([], [], []))
+    # T24 : la page de suivi liste « My tickets » ; sans API dans les tests : aucun
+    monkeypatch.setattr(ClientAPI, "mes_tickets", lambda self: [])
 
 
 # --- authentification (T15) -------------------------------------------------------------

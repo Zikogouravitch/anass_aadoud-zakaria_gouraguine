@@ -180,8 +180,12 @@ streamlit run support_agent/ui/app.py             # interface : http://localhost
 | `POST /chat` | Un tour de conversation : `{"message": "..."}` puis `{"conversation_id": "...", "action": "resolu" \| "non_resolu" \| "technicien" \| "confirmer_ticket" \| "annuler"}` ou une réponse libre |
 | `POST /tickets` | Crée le ticket pré-rempli d'une conversation après confirmation : `{"conversation_id": "..."}` → `INC-00001` |
 | `GET /tickets/{id}` | Suivi d'un ticket |
-| `GET /tickets?statut=ouvert` | Liste pour les techniciens, cas critiques en tête |
-| `PATCH /tickets/{id}` | Mise à jour par un technicien : `{"statut": "en_cours" \| "resolu" \| "ferme", "note": "..."}` |
+| `GET /tickets?statut=ouvert` | Liste pour les techniciens, cas critiques en tête ; filtres T24 : `assigne=bob`, `non_assignes=true`, `en_retard=true` |
+| `PATCH /tickets/{id}` | Mise à jour par un technicien : `{"assigne": "bob", "statut": "en_cours" \| "resolu" \| "ferme", "note": "..."}` ; transitions contrôlées, note obligatoire pour résoudre ou fermer (409 sinon) |
+| `GET /mes-tickets` | T24 : les tickets de l'utilisateur connecté |
+| `POST /tickets/{id}/commentaires` | T24 : `{"texte": "..."}`, par l'employé (ses tickets) ou un technicien |
+| `POST /tickets/{id}/rouvrir` | T24 : l'employé rouvre SON ticket résolu depuis moins de 7 jours : `{"raison": "..."}` |
+| `GET /tickets/export.csv` | T24 : tous les tickets en CSV (technicien) |
 | `POST /assist` | Classe un lot de messages `{"textes": [...]}` et le trie : cas critiques en tête, hors sujet à la fin |
 | `POST /assist/csv` | Même traitement pour un fichier CSV envoyé tel quel (`Content-Type: text/csv`, 2 Mo et 2 000 lignes au plus) |
 | `POST /feedback` | Avis de l'employé sur l'aide reçue : `{"conversation_id": "...", "utile": true, "commentaire": "..."}` |
@@ -383,6 +387,27 @@ docker compose --profile mlflow up -d mlflow            # MLflow : http://localh
 L'API expose `GET /kb/recherche?q=...&k=4&categorie=reseau` (connexion requise) : 503 avec la commande à lancer si la base est absente, vide ou injoignable. Pour Ollama avec la carte graphique NVIDIA, ajouter au service `ollama` une réservation `deploy.resources.reservations.devices` (GPU) : non activée par défaut, la CI n'a pas de GPU.
 
 L'étape `index` du pipeline DVC (`dvc repro`) refait l'ingestion quand un guide, la base d'articles ou le code de découpage change, sans toucher au modèle ; son résumé est dans `models/index_kb.json`. Le paquet `.whl` livre les guides ; l'exécutable Windows ne livre pas ChromaDB (la recherche y répond « indisponible », le chat marche comme en 1.0.0).
+
+## Gestion des tickets (T24)
+
+| Élément | Règle |
+| --- | --- |
+| Cycle de vie | `ouvert` → `en_cours` → `resolu` → `ferme` ; un technicien peut aussi résoudre ou fermer directement un ticket ouvert, remettre un ticket en cours dans la file, ou reprendre un ticket résolu ; `ferme` est définitif |
+| Note | obligatoire pour passer à `resolu` (ce qui a été fait) ou `ferme` (pourquoi) |
+| Assignation | « Assign to me » ou un nom ; vide : remis dans la file |
+| Réouverture | par l'employé, sur SON ticket résolu depuis moins de 7 jours, avec une raison : le ticket revient `ouvert` |
+| Historique | chaque création, statut, assignation, note, commentaire et réouverture, avec la date et l'auteur, visible dans la fiche |
+| Échéance (SLA) | prise en charge sous 4 h (high), 1 jour ouvré (medium), 3 jours ouvrés (low) ; un ticket encore `ouvert` après son échéance est **en retard** |
+| Statistiques | tickets actifs, non assignés, en retard, part prise en charge dans les délais, durée moyenne de résolution, réouvertures |
+| Export | CSV (UTF-8 avec BOM pour Excel ; une cellule qui commence par `=`, `+`, `-`, `@` est neutralisée) |
+
+L'interface ajoute la page **Ticket queue** (techniciens : vues *All / Mine / Unassigned / Overdue*, recherche, fiche, changement de statut limité aux transitions permises, commentaire, export) et, dans **Track a ticket**, la liste *My tickets*, les commentaires et le bouton *Reopen*.
+
+**Brouillon en sortie structurée.** Avec `OLLAMA_ACTIVE=true`, le LLM local lit la conversation et remplit un schéma JSON fixe (`FaitsTicket` : résumé, appareil, message d'erreur, depuis quand, personnes touchées, essais déjà faits), validé par Pydantic et corrigé une fois si besoin. Des garde-fous retirent ce que le texte de l'employé ne contient pas (message d'erreur ou date absents, essais inventés) et les personnes touchées suivent le texte quand il est explicite. Sans LLM, le résumé est la première phrase : le ticket se crée de la même façon.
+
+```powershell
+python -m support_agent.extraction "Since Monday my laptop shows error 0x80070005 when I install Teams"
+```
 
 ## Règles d'escalade
 

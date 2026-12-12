@@ -112,9 +112,30 @@ def tuiles(stats: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
+def tuiles_gestion(tk: dict[str, Any]) -> list[dict[str, Any]]:
+    """T24 : la file des techniciens (actifs, retard, délais, durée de résolution)."""
+    sla = tk.get("sla") or {}
+    duree = tk.get("resolution_moyenne_h")
+    return [
+        {"label": "Active tickets", "valeur": tk.get("actifs", 0), "icone": "inbox",
+         "aide": f"{tk.get('non_assignes', 0)} not assigned yet"},
+        {"label": "Overdue", "valeur": tk.get("en_retard", 0), "icone": "alarm",
+         "ton": "danger" if tk.get("en_retard") else "",
+         "aide": "Still open after the response time"},
+        {"label": "Taken in time", "valeur": _pourcent(sla.get("taux")), "icone": "timer",
+         "ton": "success",
+         "aide": f"{sla.get('dans_les_delais', 0)} of {sla.get('pris_en_charge', 0)} picked up"},
+        {"label": "Time to resolve", "valeur": "—" if duree is None else f"{duree:g} h",
+         "icone": "hourglass_bottom", "ton": "warning",
+         "aide": f"Average · {tk.get('rouverts', 0)} reopened"},
+    ]
+
+
 def afficher(stats: dict[str, Any]) -> None:
     tk, av = stats["tickets"], stats["avis"]
     st.html(ui.kpis(tuiles(stats)))
+    if tk["total"]:
+        st.html(ui.kpis(tuiles_gestion(tk)))
     if tk["critiques"]:
         statuts = " · ".join(f"{ui.STATUTS.get(k, (k,))[0]} {v}"
                              for k, v in tk["par_statut"].items() if v)

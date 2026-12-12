@@ -126,16 +126,16 @@ stages:
       size: 4373
     - path: support_agent/conversation.py
       hash: md5
-      md5: 2833fae7f863bc048b909f0f6e6e645d
-      size: 18020
+      md5: 14623a55ee767645bdb71495ad471dce
+      size: 19422
     - path: support_agent/escalade.py
       hash: md5
       md5: 65d207f4862a3a732336d063809eb9b9
       size: 3116
     - path: support_agent/tickets.py
       hash: md5
-      md5: 8bc184cb39319e83d287cb4527eb5ebd
-      size: 5080
+      md5: f6f4b28620a0c72072c15a03c6e316b1
+      size: 15663
     params:
       params.yaml:
         modele.seuil: 0.5

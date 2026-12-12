@@ -35,6 +35,7 @@ class Reglages:
         self.jwt_secret = SecretStr(secret)
         self.jwt_duree_minutes, self.seuil_abstention = duree, 0.5
         self.api_url = "http://localhost:8000"
+        self.ollama_active = False  # T24 : brouillon sans LLM
 
 
 @pytest.fixture(autouse=True)
@@ -254,7 +255,8 @@ def test_onglets_du_technicien() -> None:
     from tests.conftest import ouvrir_app, pages_visibles
 
     at = ouvrir_app("technicien").run()
-    assert pages_visibles(at) == ["Chat", "Track a ticket", "A file of tickets", "Statistics"]
+    assert pages_visibles(at) == ["Chat", "Track a ticket", "Ticket queue", "A file of tickets",
+                                  "Statistics"]
     at.button(key="nav-stats").click().run()
     assert at.session_state["page"] == "stats"
     employe = ouvrir_app("employe", page="stats").run()  # page interdite : retour au chat

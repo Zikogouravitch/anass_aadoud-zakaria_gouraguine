@@ -11,18 +11,21 @@ Authentification (T15) : `POST /login` donne un jeton JWT, à envoyer ensuite da
 | `GET /tickets/{id}` | ses tickets | tous |
 | `GET /tickets`, `PATCH /tickets/{id}`, `/assist`, `/stats` | 403 | oui |
 | `GET /kb/recherche` (T23 : passages de la base vectorielle) | oui | oui |
+| `GET /mes-tickets`, `POST /tickets/{id}/commentaires` (T24) | ses tickets | tous |
+| `POST /tickets/{id}/rouvrir` (T24 : ticket résolu depuis moins de 7 jours) | ses tickets | 403 |
+| `GET /tickets/export.csv` (T24) | 403 | oui |
 """
 
 from __future__ import annotations
 
 import threading
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager, suppress
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager, suppress
 from dataclasses import asdict
 from typing import Annotated, Any
 
 import pandas as pd
-from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request, status
+from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request, Response, status
 
 from support_agent import __version__
 from support_agent.api.schemas import (
@@ -32,12 +35,14 @@ from support_agent.api.schemas import (
     AvisRequete,
     ChatReponse,
     ChatRequete,
+    CommentaireRequete,
     ConnexionReponse,
     ConnexionRequete,
     MajTicket,
     PassageReponse,
     PredictReponse,
     PredictRequete,
+    ReouvertureRequete,
     Sante,
     TicketCreation,
     TicketReponse,
@@ -46,14 +51,16 @@ from support_agent.assistant_fichier import FichierInvalide, lire_csv, traiter
 from support_agent.avis import Avis, AvisEmployes
 from support_agent.comptes import Comptes
 from support_agent.config import CATEGORIES, get_settings
-from support_agent.conversation import Action, Conversation, Etat, Modele, Moteur
+from support_agent.conversation import Action, Conversation, Etat, Extracteur, Modele, Moteur
 from support_agent.encodeur import charger_encodeur
+from support_agent.extraction import extraire
 from support_agent.modele import ModeleSupport
 from support_agent.rag.index import COMMANDE_INGESTION, IndexIndisponible, IndexVectoriel
+from support_agent.rag.llm import ClientOllama
 from support_agent.securite import TechnicienDep, Utilisateur, UtilisateurDep, creer_jeton
 from support_agent.statistiques import calculer
 from support_agent.stockage import Conversations
-from support_agent.tickets import Statut, Tickets
+from support_agent.tickets import ActionRefusee, Statut, Ticket, Tickets, exporter_csv
 
 
 class Services:
@@ -66,9 +73,11 @@ class Services:
     def __init__(self, modele: Modele | None = None,
                  conversations: Conversations | None = None,
                  tickets: Tickets | None = None, avis: AvisEmployes | None = None,
-                 comptes: Comptes | None = None, index: IndexVectoriel | None = None) -> None:
+                 comptes: Comptes | None = None, index: IndexVectoriel | None = None,
+                 extracteur: Extracteur | None = None) -> None:
         self._modele = modele
         self._index = index
+        self._extracteur = extracteur
         self._verrou = threading.Lock()
         self._verrou_index = threading.Lock()
         self.conversations = conversations if conversations is not None else Conversations()
@@ -111,6 +120,24 @@ class Services:
                 self._index = index
             return self._index
 
+    @property
+    def extracteur(self) -> Extracteur | None:
+        """T24 : brouillon structuré par le LLM si OLLAMA_ACTIVE=true (sinon : règles)."""
+        if self._extracteur is None and get_settings().ollama_active:
+            client = ClientOllama()
+            self._extracteur = lambda description: extraire(description, client)
+        return self._extracteur
+
+    def moteur(self) -> Moteur:
+        return Moteur(self.modele, self.tickets, self.extracteur)
+
+    def ticket(self, ident: str, qui: Utilisateur) -> Ticket:
+        """Le ticket, si l'utilisateur y a droit (sinon 404, comme pour les conversations)."""
+        t = self.tickets.obtenir(ident)
+        if t is None or not (qui.technicien or t.auteur == qui.nom):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "ticket inconnu")
+        return t
+
     def precharger(self) -> None:
         # modèle absent : on ne bloque pas le démarrage, l'erreur 503 sera renvoyée à l'appel
         with suppress(HTTPException):
@@ -133,10 +160,24 @@ def services(request: Request) -> Services:
 ServicesDep = Annotated[Services, Depends(services)]
 
 
+def reponse_ticket(t: Ticket) -> TicketReponse:
+    return TicketReponse(**t.en_dict(), en_retard=t.en_retard())
+
+
+@contextmanager
+def refus() -> Iterator[None]:
+    """Une règle de gestion refusée (transition, note, délai) devient un 409 explicite."""
+    try:
+        yield
+    except ActionRefusee as e:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
+
+
 def creer_app(modele: Modele | None = None, conversations: Conversations | None = None,
               tickets: Tickets | None = None, avis: AvisEmployes | None = None,
-              comptes: Comptes | None = None, index: IndexVectoriel | None = None) -> FastAPI:
-    svc = Services(modele, conversations, tickets, avis, comptes, index)
+              comptes: Comptes | None = None, index: IndexVectoriel | None = None,
+              extracteur: Extracteur | None = None) -> FastAPI:
+    svc = Services(modele, conversations, tickets, avis, comptes, index, extracteur)
 
     @asynccontextmanager
     async def cycle_de_vie(_: FastAPI) -> AsyncIterator[None]:
@@ -177,7 +218,7 @@ def creer_app(modele: Modele | None = None, conversations: Conversations | None 
             conv.auteur = qui.nom
         else:
             conv = s.conversation(req.conversation_id, qui)
-        rep = Moteur(s.modele, s.tickets).repondre(conv, req.message, req.action)
+        rep = s.moteur().repondre(conv, req.message, req.action)
         s.conversations.enregistrer(conv)
         return ChatReponse(**asdict(rep))
 
@@ -192,26 +233,65 @@ def creer_app(modele: Modele | None = None, conversations: Conversations | None 
             raise HTTPException(status.HTTP_409_CONFLICT,
                                 f"aucune escalade proposée dans cette conversation "
                                 f"(état : {conv.etat})")
-        rep = Moteur(s.modele, s.tickets).repondre(conv, action=Action.CONFIRMER)
+        rep = s.moteur().repondre(conv, action=Action.CONFIRMER)
         s.conversations.enregistrer(conv)
         assert rep.ticket is not None
         return TicketReponse(**rep.ticket)
+
+    @app.get("/tickets/export.csv")
+    def exporter_tickets(s: ServicesDep, qui: TechnicienDep,
+                         statut: Statut | None = None) -> Response:
+        """T24 : tous les tickets (ou d'un statut) en CSV, pour Excel ou un rapport."""
+        contenu = exporter_csv(s.tickets.lister(statut, max(1, len(s.tickets))))
+        return Response(contenu, media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": 'attachment; filename="tickets.csv"'})
 
     @app.get("/tickets/{ident}", response_model=TicketReponse)
     def suivre_ticket(ident: str, s: ServicesDep, qui: UtilisateurDep) -> TicketReponse:
         """Suivi d'un ticket par son identifiant (INC-00001) : l'employé ne voit que les
         siens, le technicien les voit tous."""
-        t = s.tickets.obtenir(ident)
-        if t is None or not (qui.technicien or t.auteur == qui.nom):
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "ticket inconnu")
-        return TicketReponse(**t.en_dict())
+        return reponse_ticket(s.ticket(ident, qui))
 
     @app.get("/tickets", response_model=list[TicketReponse])
     def lister_tickets(s: ServicesDep, qui: TechnicienDep, statut: Statut | None = None,
-                       limite: Annotated[int, Query(ge=1, le=1000)] = 100
+                       limite: Annotated[int, Query(ge=1, le=1000)] = 100,
+                       assigne: Annotated[str | None, Query(max_length=64)] = None,
+                       non_assignes: bool = False, en_retard: bool | None = None
                        ) -> list[TicketReponse]:
-        """Tickets pour les techniciens : cas critiques et priorité haute en tête."""
-        return [TicketReponse(**t.en_dict()) for t in s.tickets.lister(statut, limite)]
+        """Tickets pour les techniciens : cas critiques et priorité haute en tête.
+        Filtres T24 : `assigne` (un technicien), `non_assignes`, `en_retard`."""
+        qui_assigne = "" if non_assignes else assigne
+        return [reponse_ticket(t) for t in s.tickets.lister(
+            statut, limite, assigne=qui_assigne, en_retard=en_retard)]
+
+    @app.get("/mes-tickets", response_model=list[TicketReponse])
+    def mes_tickets(s: ServicesDep, qui: UtilisateurDep) -> list[TicketReponse]:
+        """T24 : les tickets ouverts par l'utilisateur connecté."""
+        return [reponse_ticket(t) for t in s.tickets.lister(None, 200, auteur=qui.nom)]
+
+    @app.post("/tickets/{ident}/commentaires", response_model=TicketReponse)
+    def commenter_ticket(ident: str, req: CommentaireRequete, s: ServicesDep,
+                         qui: UtilisateurDep) -> TicketReponse:
+        """T24 : commentaire de l'employé (sur ses tickets) ou d'un technicien."""
+        t = s.ticket(ident, qui)
+        with refus():
+            t2 = s.tickets.commenter(t.id, req.texte, qui.nom)
+        assert t2 is not None
+        return reponse_ticket(t2)
+
+    @app.post("/tickets/{ident}/rouvrir", response_model=TicketReponse)
+    def rouvrir_ticket(ident: str, req: ReouvertureRequete, s: ServicesDep,
+                       qui: UtilisateurDep) -> TicketReponse:
+        """T24 : l'employé rouvre SON ticket résolu (7 jours au plus), avec une raison.
+        Un technicien utilise PATCH (statut en_cours)."""
+        t = s.ticket(ident, qui)
+        if t.auteur != qui.nom:
+            raise HTTPException(status.HTTP_403_FORBIDDEN,
+                                "seul l'auteur rouvre un ticket ; technicien : PATCH")
+        with refus():
+            t2 = s.tickets.rouvrir(t.id, req.raison, qui.nom)
+        assert t2 is not None
+        return reponse_ticket(t2)
 
     @app.post("/assist", response_model=AssistReponse)
     def assister(req: AssistRequete, s: ServicesDep, qui: TechnicienDep) -> AssistReponse:
@@ -253,11 +333,19 @@ def creer_app(modele: Modele | None = None, conversations: Conversations | None 
     @app.patch("/tickets/{ident}", response_model=TicketReponse)
     def maj_ticket(ident: str, req: MajTicket, s: ServicesDep, qui: TechnicienDep
                    ) -> TicketReponse:
-        """Mise à jour par un technicien : statut et note."""
-        t = s.tickets.changer_statut(ident.strip().upper(), req.statut, req.note)
+        """Mise à jour par un technicien : assignation, puis statut et note (T24 :
+        transitions contrôlées, note obligatoire pour résoudre ou fermer ; 409 sinon)."""
+        t = s.tickets.obtenir(ident)
         if t is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "ticket inconnu")
-        return TicketReponse(**t.en_dict())
+        with refus():
+            if req.assigne is not None:
+                s.tickets.assigner(t.id, req.assigne, qui.nom)
+            if req.statut is not None:
+                s.tickets.changer_statut(t.id, req.statut, req.note, qui.nom)
+            elif req.note.strip():
+                s.tickets.changer_statut(t.id, t.statut, req.note, qui.nom)
+        return reponse_ticket(t)
 
     @app.get("/kb/recherche", response_model=list[PassageReponse])
     def rechercher_kb(s: ServicesDep, qui: UtilisateurDep,

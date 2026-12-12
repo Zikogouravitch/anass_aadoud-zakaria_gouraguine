@@ -69,6 +69,7 @@ class Bouchon:
 class Reglages:
     def __init__(self, api_key: str = "") -> None:
         self.api_key, self.seuil_abstention = api_key, 0.5
+        self.ollama_active = False  # T24 : brouillon sans LLM
 
 
 @pytest.fixture

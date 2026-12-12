@@ -337,6 +337,51 @@ jobs:
           echo "$reponse" | python3 -c "import json,sys; r=json.load(sys.stdin); print(r['etat'], r['prediction']['categorie'], r['article']['id'])"
           echo "$reponse" | grep -q '"id":"KB-NET-01"'
           echo "Docker : l'agent répond avec le modèle entraîné"
+      - name: Gestion des tickets dans Docker (T24) - assignation, statuts, réouverture, export
+        run: |
+          set -eu
+          api() { curl -fsS "$@" -H 'Content-Type: application/json'; }
+          code() { curl -s -o /dev/null -w '%{http_code}' "$@" -H 'Content-Type: application/json'; }
+          # un technicien (mot de passe aléatoire) ; l'employé ci-test existe déjà
+          MDP_TECH=$(python3 -c "import secrets; print(secrets.token_urlsafe(18))")
+          echo "::add-mask::$MDP_TECH"
+          printf '%s\n' "$MDP_TECH" | docker compose exec -T api \
+            python -m support_agent.comptes ajouter ci-tech --role technicien --mot-de-passe-stdin
+          TECH=$(api -X POST http://localhost:8000/login \
+                 -d "{\"nom\":\"ci-tech\",\"mot_de_passe\":\"$MDP_TECH\"}" \
+                 | python3 -c "import json,sys; print(json.load(sys.stdin)['access_token'])")
+          echo "::add-mask::$TECH"
+          E="Authorization: Bearer $JETON"; T="Authorization: Bearer $TECH"
+          cid=$(api -X POST http://localhost:8000/chat -H "$E" -d '{"message":"My VPN keeps disconnecting every 10 minutes"}' \
+                | python3 -c "import json,sys; print(json.load(sys.stdin)['conversation_id'])")
+          api -X POST http://localhost:8000/chat -H "$E" -d "{\"conversation_id\":\"$cid\",\"action\":\"technicien\"}" > /dev/null
+          id=$(api -X POST http://localhost:8000/tickets -H "$E" -d "{\"conversation_id\":\"$cid\"}" \
+               | python3 -c "import json,sys; print(json.load(sys.stdin)['id'])")
+          resume=$(api http://localhost:8000/tickets/$id -H "$E" | python3 -c "import json,sys; print(json.load(sys.stdin)['resume'])")
+          api -X PATCH http://localhost:8000/tickets/$id -H "$T" -d '{"assigne":"ci-tech","statut":"en_cours"}' > /dev/null
+          sans_note=$(code -X PATCH http://localhost:8000/tickets/$id -H "$T" -d '{"statut":"resolu"}')
+          api -X PATCH http://localhost:8000/tickets/$id -H "$T" -d '{"statut":"resolu","note":"VPN profile reset"}' > /dev/null
+          employe_patch=$(code -X PATCH http://localhost:8000/tickets/$id -H "$E" -d '{"statut":"ferme","note":"x"}')
+          statut=$(api -X POST http://localhost:8000/tickets/$id/rouvrir -H "$E" -d '{"raison":"It drops again"}' \
+                   | python3 -c "import json,sys; print(json.load(sys.stdin)['statut'])")
+          historique=$(api http://localhost:8000/tickets/$id -H "$T" \
+                       | python3 -c "import json,sys; print(' → '.join(e['action'] for e in json.load(sys.stdin)['historique']))")
+          lignes_csv=$(curl -fsS http://localhost:8000/tickets/export.csv -H "$T" | wc -l)
+          {
+            echo "## Gestion des tickets dans Docker (T24)"
+            echo
+            echo "| Contrôle | Résultat |"
+            echo "| --- | --- |"
+            echo "| Ticket créé par l'employé | $id · résumé « $resume » |"
+            echo "| Résoudre sans note | $sans_note (refusé) |"
+            echo "| PATCH par un employé | $employe_patch (interdit) |"
+            echo "| Réouverture par l'employé | $statut |"
+            echo "| Historique | $historique |"
+            echo "| Export CSV | $lignes_csv lignes (en-tête compris) |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          test "$sans_note" = 409 && test "$employe_patch" = 403 && test "$statut" = ouvert
+          test "$historique" = "creation → assignation → statut → statut → reouverture"
+          test "$lignes_csv" -ge 2
       - name: Profil rag (T23) - ChromaDB, ingestion, recherche par l'API, réseaux isolés
         run: |
           set -eu

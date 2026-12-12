@@ -300,3 +300,17 @@ def test_securite_docker_dans_la_ci(ci: dict[str, Any]) -> None:
     assert "Bearer $JETON" in run("L'agent répond")  # jeton d'avant le redémarrage
     rotation = run("Rotation du secret")
     assert "creer --force" in rotation and 'test "$code" = 401' in rotation
+
+
+def test_gestion_des_tickets_dans_docker(ci: dict[str, Any]) -> None:
+    """T24 : un technicien assigne, résout (note obligatoire), l'employé rouvre ; export CSV."""
+    job = ci["jobs"]["docker"]
+    etape = next(e for e in job["steps"] if "(T24)" in str(e.get("name")))
+    run = etape["run"]
+    for attendu in ("--role technicien --mot-de-passe-stdin", "::add-mask::$MDP_TECH",
+                    '{"assigne":"ci-tech","statut":"en_cours"}', 'test "$sans_note" = 409',
+                    'test "$employe_patch" = 403', "/rouvrir", "/tickets/export.csv",
+                    "creation → assignation → statut → statut → reouverture"):
+        assert attendu in run, attendu
+    noms = [str(e.get("name")) for e in job["steps"]]
+    assert noms.index(etape["name"]) < next(i for i, n in enumerate(noms) if "Rotation" in n)

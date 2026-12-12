@@ -24,7 +24,7 @@ class ClientAPI:
         self._http = httpx.Client(base_url=url or get_settings().api_url, headers=entetes,
                                   timeout=timeout, transport=transport)
 
-    def _appel(self, methode: str, chemin: str, **kw: Any) -> dict[str, Any]:
+    def _requete(self, methode: str, chemin: str, **kw: Any) -> httpx.Response:
         try:
             r = self._http.request(methode, chemin, **kw)
         except httpx.HTTPError as e:
@@ -37,8 +37,50 @@ class ClientAPI:
                 detail = r.text
             classe = ErreurAuthentification if r.status_code == 401 else ErreurAPI
             raise classe(f"Erreur {r.status_code} : {detail}")
-        donnees: dict[str, Any] = r.json()
-        return donnees
+        return r
+
+    def _appel(self, methode: str, chemin: str, **kw: Any) -> Any:
+        return self._requete(methode, chemin, **kw).json()
+
+    # --- T24 : gestion des tickets ---------------------------------------------------------
+
+    def tickets(self, statut: str | None = None, assigne: str | None = None,
+                non_assignes: bool = False, en_retard: bool | None = None,
+                limite: int = 500) -> list[dict[str, Any]]:
+        """File des tickets (technicien), avec les filtres de l'API."""
+        params: dict[str, Any] = {"limite": limite}
+        if statut:
+            params["statut"] = statut
+        if assigne:
+            params["assigne"] = assigne
+        if non_assignes:
+            params["non_assignes"] = "true"
+        if en_retard is not None:
+            params["en_retard"] = "true" if en_retard else "false"
+        resultat: list[dict[str, Any]] = self._appel("GET", "/tickets", params=params)
+        return resultat
+
+    def mes_tickets(self) -> list[dict[str, Any]]:
+        resultat: list[dict[str, Any]] = self._appel("GET", "/mes-tickets")
+        return resultat
+
+    def maj_ticket(self, ident: str, statut: str | None = None, note: str = "",
+                   assigne: str | None = None) -> dict[str, Any]:
+        corps: dict[str, Any] = {"note": note}
+        if statut:
+            corps["statut"] = statut
+        if assigne is not None:
+            corps["assigne"] = assigne
+        return dict(self._appel("PATCH", f"/tickets/{ident}", json=corps))
+
+    def commenter(self, ident: str, texte: str) -> dict[str, Any]:
+        return dict(self._appel("POST", f"/tickets/{ident}/commentaires", json={"texte": texte}))
+
+    def rouvrir(self, ident: str, raison: str) -> dict[str, Any]:
+        return dict(self._appel("POST", f"/tickets/{ident}/rouvrir", json={"raison": raison}))
+
+    def export_csv(self) -> bytes:
+        return self._requete("GET", "/tickets/export.csv").content
 
     def login(self, nom: str, mot_de_passe: str) -> dict[str, Any]:
         """Jeton JWT, nom et rôle ; ErreurAuthentification si refusé."""

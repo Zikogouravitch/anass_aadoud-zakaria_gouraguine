@@ -9,12 +9,13 @@ Les conversations hors sujet ou encore en cours ne sont pas comptées dans ce ta
 from __future__ import annotations
 
 from collections import Counter
+from datetime import datetime
 from typing import Any
 
 from support_agent.avis import Avis
 from support_agent.config import CATEGORIES, HORS_SUJET, INDETERMINE
 from support_agent.conversation import Conversation, Etat
-from support_agent.tickets import Ticket
+from support_agent.tickets import ACTIFS, Ticket
 
 TERMINES = {Etat.RESOLUE, Etat.TICKET_CREE, Etat.FERMEE}
 EN_COURS = {Etat.NOUVELLE, Etat.ATTENTE_PRECISION, Etat.SOLUTION_PROPOSEE,
@@ -31,6 +32,30 @@ def _compter(valeurs: list[str], ordre: list[str] | None = None) -> dict[str, in
 
 def _taux(n: int, total: int) -> float | None:
     return round(n / total, 3) if total else None
+
+
+def gestion_tickets(tickets: list[Ticket], a: datetime | None = None) -> dict[str, Any]:
+    """T24 : file d'attente et délais.
+
+    - en retard : encore `ouvert` après l'échéance de prise en charge ;
+    - SLA respecté : part des tickets pris en charge avant leur échéance ;
+    - durée de résolution : de la création au (dernier) passage à `resolu`, en heures.
+    """
+    actifs = [t for t in tickets if t.statut in ACTIFS]
+    pris = [t for t in tickets if t.sla_respecte() is not None]
+    dans_les_delais = sum(bool(t.sla_respecte()) for t in pris)
+    durees = [d for t in tickets if (d := t.duree_resolution_h()) is not None]
+    return {
+        "actifs": len(actifs),
+        "en_retard": sum(t.en_retard(a) for t in tickets),
+        "non_assignes": sum(not t.assigne for t in actifs),
+        "par_assigne": _compter([t.assigne or "—" for t in actifs]),
+        "sla": {"pris_en_charge": len(pris), "dans_les_delais": dans_les_delais,
+                "taux": _taux(dans_les_delais, len(pris))},
+        "resolution_moyenne_h": round(sum(durees) / len(durees), 1) if durees else None,
+        "rouverts": sum(any(e.get("action") == "reouverture" for e in t.historique)
+                        for t in tickets),
+    }
 
 
 def calculer(conversations: list[Conversation], tickets: list[Ticket],
@@ -68,6 +93,7 @@ def calculer(conversations: list[Conversation], tickets: list[Ticket],
             "par_statut": _compter([str(t.statut) for t in tickets],
                                    ["ouvert", "en_cours", "resolu", "ferme"]),
             "par_groupe": _compter([t.groupe for t in tickets]),
+            **gestion_tickets(tickets),
         },
         "avis": {
             "total": len(avis),

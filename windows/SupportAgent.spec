@@ -53,7 +53,11 @@ a = Analysis(  # noqa: F821
     datas=donnees,
     hiddenimports=caches,
     excludes=["tkinter", "matplotlib", "IPython", "pytest", "mypy", "ruff", "PyInstaller",
-              "torch.utils.tensorboard", "tensorboard", "torchvision", "jupyter", "notebook"],
+              "torch.utils.tensorboard", "tensorboard", "torchvision", "jupyter", "notebook",
+              # T23 : ChromaDB (et ses dépendances : onnxruntime, grpcio, kubernetes...) reste
+              # hors de l'exe ; la recherche vectorielle y répond « indisponible », le chat
+              # marche comme en 1.0.0 (articles de la base)
+              "chromadb"],
     noarchive=False,
 )
 # Un module du projet absent de l'exe le casserait au lancement : la construction s'arrête.

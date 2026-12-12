@@ -10,6 +10,7 @@ Authentification (T15) : `POST /login` donne un jeton JWT, à envoyer ensuite da
 | `/predict`, `/chat`, `POST /tickets`, `/feedback` | ses conversations | toutes |
 | `GET /tickets/{id}` | ses tickets | tous |
 | `GET /tickets`, `PATCH /tickets/{id}`, `/assist`, `/stats` | 403 | oui |
+| `GET /kb/recherche` (T23 : passages de la base vectorielle) | oui | oui |
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ from support_agent.api.schemas import (
     ConnexionReponse,
     ConnexionRequete,
     MajTicket,
+    PassageReponse,
     PredictReponse,
     PredictRequete,
     Sante,
@@ -43,9 +45,11 @@ from support_agent.api.schemas import (
 from support_agent.assistant_fichier import FichierInvalide, lire_csv, traiter
 from support_agent.avis import Avis, AvisEmployes
 from support_agent.comptes import Comptes
-from support_agent.config import get_settings
+from support_agent.config import CATEGORIES, get_settings
 from support_agent.conversation import Action, Conversation, Etat, Modele, Moteur
+from support_agent.encodeur import charger_encodeur
 from support_agent.modele import ModeleSupport
+from support_agent.rag.index import COMMANDE_INGESTION, IndexIndisponible, IndexVectoriel
 from support_agent.securite import TechnicienDep, Utilisateur, UtilisateurDep, creer_jeton
 from support_agent.statistiques import calculer
 from support_agent.stockage import Conversations
@@ -62,9 +66,11 @@ class Services:
     def __init__(self, modele: Modele | None = None,
                  conversations: Conversations | None = None,
                  tickets: Tickets | None = None, avis: AvisEmployes | None = None,
-                 comptes: Comptes | None = None) -> None:
+                 comptes: Comptes | None = None, index: IndexVectoriel | None = None) -> None:
         self._modele = modele
+        self._index = index
         self._verrou = threading.Lock()
+        self._verrou_index = threading.Lock()
         self.conversations = conversations if conversations is not None else Conversations()
         self.tickets = tickets if tickets is not None else Tickets()
         self.avis = avis if avis is not None else AvisEmployes()
@@ -87,6 +93,23 @@ class Services:
                 m.predire("warm up: my VPN does not connect")  # charge MiniLM et la base
                 self._modele = m
             return self._modele
+
+    @property
+    def index(self) -> IndexVectoriel:
+        """Base vectorielle (T23), ouverte au premier appel. Absente ou injoignable : 503 avec
+        la commande à lancer ; on réessaie à l'appel suivant (le serveur peut démarrer après)."""
+        with self._verrou_index:
+            if self._index is None:
+                encodeur = getattr(self._modele, "encodeur", None) or charger_encodeur()
+                try:
+                    index = IndexVectoriel.ouvrir(encodeur)
+                except IndexIndisponible as e:
+                    raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e)) from e
+                if len(index) == 0:
+                    raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
+                                        f"base vectorielle vide : lancer {COMMANDE_INGESTION}")
+                self._index = index
+            return self._index
 
     def precharger(self) -> None:
         # modèle absent : on ne bloque pas le démarrage, l'erreur 503 sera renvoyée à l'appel
@@ -112,8 +135,8 @@ ServicesDep = Annotated[Services, Depends(services)]
 
 def creer_app(modele: Modele | None = None, conversations: Conversations | None = None,
               tickets: Tickets | None = None, avis: AvisEmployes | None = None,
-              comptes: Comptes | None = None) -> FastAPI:
-    svc = Services(modele, conversations, tickets, avis, comptes)
+              comptes: Comptes | None = None, index: IndexVectoriel | None = None) -> FastAPI:
+    svc = Services(modele, conversations, tickets, avis, comptes, index)
 
     @asynccontextmanager
     async def cycle_de_vie(_: FastAPI) -> AsyncIterator[None]:
@@ -235,6 +258,22 @@ def creer_app(modele: Modele | None = None, conversations: Conversations | None 
         if t is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "ticket inconnu")
         return TicketReponse(**t.en_dict())
+
+    @app.get("/kb/recherche", response_model=list[PassageReponse])
+    def rechercher_kb(s: ServicesDep, qui: UtilisateurDep,
+                      q: Annotated[str, Query(min_length=2, max_length=500)],
+                      k: Annotated[int, Query(ge=1, le=10)] = 4,
+                      categorie: str | None = None) -> list[PassageReponse]:
+        """Recherche par similarité dans la base vectorielle ChromaDB (guides et articles) :
+        les `k` passages les plus proches de `q`, éventuellement d'une seule catégorie."""
+        if categorie is not None and categorie not in CATEGORIES:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
+                                f"catégorie inconnue : {categorie}")
+        try:
+            trouves = s.index.chercher(" ".join(q.split()), k=k, categorie=categorie)
+        except IndexIndisponible as e:
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e)) from e
+        return [PassageReponse(**asdict(t)) for t in trouves]
 
     return app
 

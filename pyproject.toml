@@ -28,6 +28,7 @@ dependencies = [
     "PyJWT>=2.8",
     "pyyaml>=6",
     "streamlit>=1.50",
+    "chromadb>=1.0",
 ]
 
 classifiers = [

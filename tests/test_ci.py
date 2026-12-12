@@ -77,7 +77,28 @@ def test_journaux_et_nettoyage(ci: dict[str, Any]) -> None:
     etapes = ci["jobs"]["docker"]["steps"]
     journaux = next(e for e in etapes if "logs" in str(e.get("run", "")))
     assert journaux["if"] == "failure()"
-    assert etapes[-1]["if"] == "always()" and "docker compose down -v" in etapes[-1]["run"]
+    # T23 : avec les profils, sinon chroma et ollama resteraient lancés
+    assert etapes[-1]["if"] == "always()"
+    assert etapes[-1]["run"] == "docker compose --profile rag --profile llm down -v"
+    assert "--profile rag --profile llm logs" in journaux["run"]
+
+
+def test_profils_rag_et_llm_dans_docker(ci: dict[str, Any]) -> None:
+    """T23 : ingestion dans le serveur ChromaDB, recherche par l'API, réseaux isolés, Ollama
+    avec un petit modèle et une sortie structurée validée depuis le conteneur de l'API."""
+    job = ci["jobs"]["docker"]
+    run = _commandes(job)
+    for attendu in ("--profile rag --profile llm --profile mlflow --profile train config -q",
+                    "--profile rag up -d --no-build chroma", "--profile rag run --rm index",
+                    "/kb/recherche", "GUIDE-IMPRESSION", 'test "$ui_chroma" = injoignable',
+                    'test "$ports_chroma" = 0', "--profile llm run --rm ollama-modele",
+                    "support_agent.rag.llm --verifier"):
+        assert attendu in run, attendu
+    assert run.index("/kb/recherche") < run.index("gestion_secrets creer --force")
+    llm = next(e for e in job["steps"] if "Profil llm" in str(e.get("name")))
+    assert llm["env"]["OLLAMA_MODELE"] == "qwen2.5:0.5b"
+    construction = next(e for e in job["steps"] if "build-push-action" in str(e.get("uses")))
+    assert construction["with"]["build-args"] == "MAJ_SECURITE=${{ github.run_id }}"
 
 
 def test_noms_des_conteneurs_correspondent_a_compose(ci: dict[str, Any]) -> None:

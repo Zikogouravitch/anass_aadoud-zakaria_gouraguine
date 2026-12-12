@@ -132,7 +132,8 @@ def test_lock_sans_cuda() -> None:
 
 def test_services_et_ports(compose: dict[str, Any]) -> None:
     s = compose["services"]
-    assert set(s) == {"api", "ui", "train"}
+    assert set(s) == {"api", "ui", "train", "chroma", "index", "ollama", "ollama-modele",
+                      "mlflow"}
     assert s["api"]["ports"] == ["${API_PORT:-8000}:8000"]  # 8000 par défaut, réglable
     assert s["ui"]["ports"] == ["${UI_PORT:-8501}:8501"]
     assert s["ui"]["environment"]["API_URL"] == "http://api:8000"
@@ -149,7 +150,7 @@ def test_volumes_et_chemins(compose: dict[str, Any]) -> None:
     assert {"models:/app/models", "tickets:/app/tickets"} <= set(s["api"]["volumes"])
     assert "models:/app/models" in s["train"]["volumes"]
     assert set(compose["volumes"]) == {"models", "tickets", "donnees-brutes",
-                                       "donnees-construites"}
+                                       "donnees-construites", "chroma", "ollama"}
     for nom in ("api", "train"):  # les chemins d'un .env de PC ne passent pas
         env = s[nom]["environment"]
         assert env["MODELS_DIR"] == "/app/models" and env["TICKETS_DIR"] == "/app/tickets"
@@ -167,7 +168,7 @@ def test_env_et_secret_seulement_dans_l_api(compose: dict[str, Any]) -> None:
     s = compose["services"]
     assert s["api"]["env_file"] == [{"path": ".env", "required": False}]
     assert s["api"]["secrets"] == ["jwt_secret"]
-    for nom in ("ui", "train"):  # ni .env (qui peut contenir des secrets) ni secret
+    for nom in set(s) - {"api"}:  # ni .env (qui peut contenir des secrets) ni secret
         assert "env_file" not in s[nom] and "secrets" not in s[nom]
     assert compose["secrets"] == {"jwt_secret": {"file": "./secrets/jwt_secret.txt"}}
     for service in s.values():  # jamais de secret en clair dans le fichier
@@ -235,3 +236,88 @@ def test_echec_garde_l_ancien_fichier(tmp_path: Path) -> None:
         config.remplacer_atomiquement(cible, ecriture_ratee)
     assert cible.read_text(encoding="utf-8") == "ancien"
     assert [p.name for p in tmp_path.iterdir()] == ["m.bin"]
+
+
+# --- T23 : HEALTHCHECK, réseaux, journaux, bind mounts, profils rag / llm / mlflow ----------
+
+
+def test_healthcheck_dans_l_image() -> None:
+    runtime = _etapes(_lire("Dockerfile"))["runtime"]
+    ligne = re.search(r"^HEALTHCHECK (.*?)\n(?!\s)", runtime, re.M | re.S)
+    assert ligne is not None
+    assert "--start-period=60s" in ligne.group(1) and "localhost:8000/health" in ligne.group(1)
+    assert runtime.index("HEALTHCHECK") < runtime.index("CMD [")
+    assert "COPY kb ./kb" in runtime  # guides livrés dans l'image (bind mount avec Compose)
+
+
+def test_services_ponctuels_sans_controle_de_sante(compose: dict[str, Any]) -> None:
+    """L'image déclare la santé de l'API : les tâches qui ne servent rien la désactivent."""
+    s = compose["services"]
+    for nom in ("train", "index"):
+        assert s[nom]["healthcheck"] == {"disable": True}
+    for nom in ("api", "ui", "chroma", "ollama", "mlflow"):
+        assert s[nom]["healthcheck"]["test"][0] in {"CMD", "CMD-SHELL"}
+
+
+def test_reseaux_front_et_back(compose: dict[str, Any]) -> None:
+    s = compose["services"]
+    assert set(compose["networks"]) == {"front", "back"}
+    assert s["api"]["networks"] == ["front", "back"]  # seul pont entre les deux
+    assert s["ui"]["networks"] == ["front"]  # l'interface ne voit que l'API
+    for nom in ("chroma", "ollama", "ollama-modele", "index", "train"):
+        assert s[nom]["networks"] == ["back"], nom
+        assert "ports" not in s[nom], nom  # services internes : aucun port publié
+    assert s["mlflow"]["networks"] == ["front"]
+    assert s["mlflow"]["ports"] == ["127.0.0.1:${MLFLOW_PORT:-5000}:5000"]  # ce PC seulement
+    env = s["api"]["environment"]  # l'API joint les services par leur nom
+    assert env["CHROMA_URL"] == "http://chroma:8000"
+    assert env["OLLAMA_URL"] == "http://ollama:11434"
+
+
+def test_journaux_avec_rotation(compose: dict[str, Any]) -> None:
+    for nom, service in compose["services"].items():
+        assert service["logging"] == {"driver": "json-file",
+                                      "options": {"max-size": "10m", "max-file": "3"}}, nom
+
+
+def test_profils(compose: dict[str, Any]) -> None:
+    """Par défaut : api et ui seulement (CI, démo) ; le reste se lance à la demande."""
+    s = compose["services"]
+    assert {n for n, v in s.items() if "profiles" not in v} == {"api", "ui"}
+    assert s["chroma"]["profiles"] == s["index"]["profiles"] == ["rag"]
+    assert s["ollama"]["profiles"] == s["ollama-modele"]["profiles"] == ["llm"]
+    assert s["mlflow"]["profiles"] == ["mlflow"]
+
+
+def test_bind_mounts_et_volumes_nommes(compose: dict[str, Any]) -> None:
+    s = compose["services"]
+    assert "./kb:/app/kb:ro" in s["index"]["volumes"]  # guides du PC, en lecture seule
+    assert ".:/projet" in s["mlflow"]["volumes"]  # mlflow.db du projet
+    assert "chroma:/data" in s["chroma"]["volumes"]
+    assert "ollama:/root/.ollama" in s["ollama"]["volumes"]
+    assert s["index"]["depends_on"]["chroma"]["condition"] == "service_healthy"
+    assert s["ollama-modele"]["depends_on"]["ollama"]["condition"] == "service_healthy"
+    assert s["index"]["environment"]["CHROMA_URL"] == "http://chroma:8000"
+
+
+def test_images_externes_epinglees(compose: dict[str, Any]) -> None:
+    """Images publiques avec une version exacte, la même que les clients Python."""
+    s = compose["services"]
+    lock = _lire("requirements.lock") + _lire("requirements-dev.lock")
+    chroma = s["chroma"]["image"].split(":")[1]
+    assert re.search(rf"^chromadb=={re.escape(chroma)}$", lock, re.M)
+    mlflow = s["mlflow"]["image"].split(":v")[1]
+    assert re.search(rf"^mlflow=={re.escape(mlflow)}$", lock, re.M)
+    assert s["ollama"]["image"] == s["ollama-modele"]["image"]
+    for service in s.values():
+        image = service.get("image", "")
+        assert not image.endswith(":latest") or image == "agent-support-info:latest"
+
+
+def test_services_t23_durcis(compose: dict[str, Any]) -> None:
+    s = compose["services"]
+    for nom in ("chroma", "index"):
+        assert s[nom]["read_only"] is True and s[nom]["cap_drop"] == ["ALL"], nom
+    for nom in ("chroma", "index", "ollama", "ollama-modele", "mlflow"):
+        assert s[nom]["security_opt"] == ["no-new-privileges:true"], nom
+        assert "privileged" not in s[nom] and "cap_add" not in s[nom], nom

@@ -21,7 +21,8 @@ from support_agent.modele import Hyper
 
 DVC_YAML = yaml.safe_load((RACINE / "dvc.yaml").read_text(encoding="utf-8"))
 PARAMS = yaml.safe_load((RACINE / "params.yaml").read_text(encoding="utf-8"))
-ETAPES = ["donnees", "entrainement", "validation", "bilan", "registre"]  # registre : T20
+ETAPES = ["donnees", "entrainement", "validation", "bilan", "index",  # index : T23
+          "registre"]  # registre : T20
 
 
 def _chemins(liste: list[Any]) -> list[str]:
@@ -83,6 +84,21 @@ def test_etapes_dans_l_ordre() -> None:
     # le registre passe après les mesures qu'il enregistre
     for mesure in ("models/eval_validation.json", "models/bilan_tickets.json"):
         assert mesure in _chemins(etapes["registre"]["deps"])
+
+
+def test_etape_index_independante_du_modele() -> None:
+    """T23 : l'ingestion ne dépend pas du modèle, et le modèle ne dépend pas d'elle."""
+    etapes = DVC_YAML["stages"]
+    index = etapes["index"]
+    assert index["cmd"] == "python -m support_agent.rag.ingestion"
+    assert {"kb", "data/sample/base_connaissances.csv",
+            "support_agent/rag/decoupage.py"} <= set(_chemins(index["deps"]))
+    assert "models/support.joblib" not in _chemins(index["deps"])
+    for nom in ("entrainement", "validation", "bilan", "registre"):
+        assert not any(d.startswith(("kb", "support_agent/rag", "data/chroma"))
+                       for d in _chemins(etapes[nom]["deps"])), nom
+    assert index["outs"] == [{"data/chroma": {"cache": False, "persist": True}}]
+    assert "data/chroma/" in (RACINE / ".gitignore").read_text(encoding="utf-8").split()
 
 
 def _suivis_par_dvc() -> set[str]:

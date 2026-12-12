@@ -178,3 +178,45 @@ stages:
       hash: md5
       md5: 9175a9a39d50e314c5254a71ee198906
       size: 677
+  index:
+    cmd: python -m support_agent.rag.ingestion
+    deps:
+    - path: data/sample/base_connaissances.csv
+      hash: md5
+      md5: 8ec6c1ed6421dee0f29bb60c8c1f3196
+      size: 31816
+    - path: kb
+      hash: md5
+      md5: 88191e318a3b437f1001c83f01c12f23.dir
+      size: 17630
+      nfiles: 10
+    - path: support_agent/encodeur.py
+      hash: md5
+      md5: 44ac42b5b189629514c89336d724a93c
+      size: 1414
+    - path: support_agent/rag/decoupage.py
+      hash: md5
+      md5: 3e7648fc4653906bb645a524db722aeb
+      size: 4605
+    - path: support_agent/rag/documents.py
+      hash: md5
+      md5: 41fa3633262ebb98ab4d45e8509504e7
+      size: 4572
+    - path: support_agent/rag/index.py
+      hash: md5
+      md5: 18d322410a32e3dc79a22cab1d196da1
+      size: 5958
+    - path: support_agent/rag/ingestion.py
+      hash: md5
+      md5: c3efa2225d4c7857aef40b1b754de8c6
+      size: 4002
+    outs:
+    - path: data/chroma
+      hash: md5
+      md5: e97bc62881499d43d591e8b13260573b.dir
+      size: 3068068
+      nfiles: 5
+    - path: models/index_kb.json
+      hash: md5
+      md5: 0f8e57697e0629cf5edb9e7d42bd01f2
+      size: 410

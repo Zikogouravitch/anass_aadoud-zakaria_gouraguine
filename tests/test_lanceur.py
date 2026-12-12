@@ -171,9 +171,21 @@ def test_l_exe_contient_tous_les_modules_du_projet() -> None:
     for module in ("support_agent", "support_agent.ui", "support_agent.ui.composants",
                    "support_agent.ui.client", "support_agent.ui.fichier",
                    "support_agent.ui.statistiques", "support_agent.ui.style",
-                   "support_agent.api.main", "support_agent.lanceur"):
+                   "support_agent.api.main", "support_agent.lanceur",
+                   "support_agent.rag.index", "support_agent.rag.llm"):
         assert module in modules, module
     assert not any(m.endswith("__init__") for m in modules)
+
+
+def test_chromadb_hors_de_l_exe() -> None:
+    """T23 : ChromaDB et ses dépendances ne sont pas livrés dans l'exe (la recherche y
+    répond « indisponible », le chat marche comme en 1.0.0)."""
+    arbre = ast.parse(SPEC.read_text(encoding="utf-8"))
+    analyse = next(n.value for n in arbre.body
+                   if isinstance(n, ast.Assign) and isinstance(n.value, ast.Call)
+                   and getattr(n.value.func, "id", "") == "Analysis")
+    exclus = next(k.value for k in analyse.keywords if k.arg == "excludes")
+    assert "chromadb" in ast.literal_eval(exclus)
 
 
 def test_l_exe_ne_livre_rien_de_prive() -> None:

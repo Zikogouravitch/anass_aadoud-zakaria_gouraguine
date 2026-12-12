@@ -1,0 +1,21 @@
+{
+  "documents": 67,
+  "guides": 10,
+  "articles": 57,
+  "passages": 221,
+  "passages_par_categorie": {
+    "compte_acces": 33,
+    "facturation": 29,
+    "logiciel": 37,
+    "materiel": 29,
+    "panne_service": 29,
+    "reseau": 35,
+    "securite": 29
+  },
+  "mots_moyens": 33.9,
+  "mots_max": 85,
+  "max_mots": 90,
+  "chevauchement": 15,
+  "collection": "base_connaissances",
+  "empreinte": "ee6917a22d47"
+}

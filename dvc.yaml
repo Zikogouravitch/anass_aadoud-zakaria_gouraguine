@@ -66,6 +66,26 @@ stages:
       - models/bilan_tickets.json:
           cache: false
 
+  index:
+    # T23 : guides kb/ + articles → passages → vecteurs MiniLM → ChromaDB (data/chroma).
+    # Indépendante du modèle : modifier un guide ne réentraîne rien, et inversement.
+    cmd: python -m support_agent.rag.ingestion
+    deps:
+      - kb
+      - data/sample/base_connaissances.csv
+      - support_agent/rag/documents.py
+      - support_agent/rag/decoupage.py
+      - support_agent/rag/index.py
+      - support_agent/rag/ingestion.py
+      - support_agent/encodeur.py
+    outs:
+      - data/chroma:
+          cache: false   # base binaire refaite à la demande, hors Git et hors cache DVC
+          persist: true  # gardée entre deux lancements : seuls les passages changés bougent
+    metrics:
+      - models/index_kb.json:
+          cache: false
+
   registre:
     # T20 : run MLflow, version du registre, seuils (échec = pipeline refusé), champion
     cmd: python -m support_agent.registre enregistrer

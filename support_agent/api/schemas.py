@@ -181,6 +181,20 @@ class ConnexionReponse(BaseModel):
     expire_dans: int  # secondes
 
 
+class PassageReponse(BaseModel):
+    """Passage retrouvé dans la base vectorielle (T23)."""
+
+    id: str  # « GUIDE-VPN#3 » : document et rang du passage
+    doc_id: str
+    titre: str
+    section: str
+    categorie: str
+    origine: str  # guide ou article
+    source: str
+    texte: str
+    score: float  # similarité cosinus, 0 à 1
+
+
 class Sante(BaseModel):
     status: str
     modele_charge: bool

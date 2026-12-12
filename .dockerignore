@@ -13,6 +13,7 @@ htmlcov
 .env
 data/raw
 data/processed
+data/chroma
 models
 tickets
 tests

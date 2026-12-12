@@ -18,6 +18,7 @@ htmlcov/
 models/*.joblib
 data/raw/
 data/processed/
+data/chroma/
 tickets/
 
 # Paquets construits (python -m build) : publiés dans les Releases, pas dans Git

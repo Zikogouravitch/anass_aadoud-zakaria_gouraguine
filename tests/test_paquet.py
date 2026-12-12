@@ -28,7 +28,8 @@ from support_agent import __version__, cli, config
 from support_agent.config import RACINE
 
 A_COPIER = ["pyproject.toml", "setup.py", "MANIFEST.in", "README.md", "requirements.txt",
-            "requirements.lock", "support_agent", "data/sample", "data/eval", ".streamlit"]
+            "requirements.lock", "support_agent", "data/sample", "data/eval", ".streamlit",
+            "kb"]
 COMMANDES = {"support-agent-api": "support_agent.cli:api",
              "support-agent-ui": "support_agent.cli:ui",
              "support-agent-train": "support_agent.cli:train",
@@ -71,8 +72,9 @@ def test_contenu_du_whl(paquets: dict[str, Path]) -> None:
         points = z.read(f"support_agent-{__version__}.dist-info/entry_points.txt").decode()
     for fichier in ("sample/base_connaissances.csv", "sample/tobi_bueck_extrait.csv",
                     "eval/jeu_validation.csv", "eval/conversations.json",
-                    "streamlit/config.toml"):
+                    "streamlit/config.toml", "kb/vpn.md"):
         assert f"support_agent/donnees/{fichier}" in noms, fichier
+    assert "support_agent/rag/ingestion.py" in noms  # T23
     assert "support_agent/ui/app.py" in noms and "support_agent/cli.py" in noms
     assert not any(n.startswith(("tests/", "docs/", "models/", "data/")) for n in noms)
     assert not any(n.endswith((".joblib", ".env", "comptes.json")) for n in noms)  # rien de privé
@@ -89,7 +91,7 @@ def test_contenu_du_tar_gz(paquets: dict[str, Path]) -> None:
         noms = {n.split("/", 1)[1] for n in t.getnames() if "/" in n}
     for fichier in ("pyproject.toml", "setup.py", "MANIFEST.in", "README.md",
                     "data/sample/base_connaissances.csv", "data/eval/jeu_independant.csv",
-                    ".streamlit/config.toml", "support_agent/cli.py"):
+                    ".streamlit/config.toml", "support_agent/cli.py", "kb/vpn.md"):
         assert fichier in noms, fichier  # de quoi reconstruire le .whl
     assert not any(n.startswith(("tests/", "docs/", "models/")) for n in noms)
 

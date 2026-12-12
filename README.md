@@ -312,8 +312,11 @@ Si le port 8501 ou 8000 est déjà pris sur le PC : `$env:UI_PORT=8511; $env:API
 | Image | `python:3.11-slim`, dépendances exactes de `requirements.lock` (torch CPU, sans CUDA), MiniLM téléchargé à la construction, utilisateur sans droits root |
 | Construction en deux étapes | `builder` installe les dépendances dans `/opt/venv` (cache pip BuildKit, hors de l'image), télécharge MiniLM, retire tests, en-têtes C, symboles de débogage et pip, puis vérifie que toutes les bibliothèques s'importent ; `runtime` ne reçoit que `/opt/venv`, MiniLM et le code : **2,1 Go au lieu de 2,7 Go**, sans pip ni outil de compilation |
 | Ordre des couches | environnement → MiniLM → données versionnées → code : modifier le code ne recopie pas les dépendances (reconstruction en ~3 s) |
-| Services | `api` (uvicorn, contrôle de santé sur `/health`), `ui` (Streamlit, démarre quand l'API est en bonne santé, `API_URL=http://api:8000`), `train` (à la demande) |
-| Volumes | `models` (modèle), `tickets` (conversations, tickets, avis), `donnees-brutes` et `donnees-construites` (téléchargements et jeu d'entraînement) |
+| Services | `api` (uvicorn, contrôle de santé sur `/health`), `ui` (Streamlit, démarre quand l'API est en bonne santé, `API_URL=http://api:8000`), `train` (à la demande) ; T23 : `chroma`, `index` (profil `rag`), `ollama`, `ollama-modele` (profil `llm`), `mlflow` (profil `mlflow`) |
+| Contrôle de santé | `HEALTHCHECK` dans l'image (API sur `/health`, vu par `docker ps` même sans Compose) ; Compose le règle plus serré pour `api`, le remplace pour `ui`, `chroma`, `ollama`, `mlflow`, et le désactive pour les tâches ponctuelles (`train`, `index`) |
+| Réseaux | `front` (ce qui est publié sur le PC : `api`, `ui`, `mlflow`) et `back` (`api` ↔ `chroma`, `ollama`) : l'interface ne voit que l'API, ChromaDB et Ollama n'ont aucun port publié |
+| Journaux | `json-file` avec rotation (3 fichiers de 10 Mo par conteneur) : `docker compose logs -f api` |
+| Volumes | nommés : `models` (modèle), `tickets` (conversations, tickets, avis), `donnees-brutes` et `donnees-construites` (téléchargements et jeu d'entraînement), `chroma` (base vectorielle), `ollama` (modèles du LLM) ; bind mounts : `./kb` en lecture seule dans `index`, le dossier du projet dans `mlflow` (pour lire `mlflow.db`) |
 | Réglages | `.env` facultatif (`JWT_DUREE_MINUTES`, `SEUIL_ABSTENTION`…), lu **par l'API seulement** ; les dossiers du conteneur sont fixés par `docker-compose.yml` |
 
 Sans modèle, l'API démarre quand même : `/health` répond `ok` et `/chat` renvoie 503 avec la commande à lancer. Un modèle déjà entraîné sur le PC peut aussi être copié dans le volume :
@@ -344,6 +347,42 @@ docker compose restart api                               # l'API le relit ; tout
 Sous Linux, le conteneur (uid 1000) doit pouvoir lire le fichier : `sudo chown 1000 secrets/jwt_secret.txt` (ou `chmod 644` sur une machine de test, comme la CI).
 
 Hors Docker, les dossiers peuvent être changés par les variables d'environnement `DATA_DIR`, `MODELS_DIR` et `TICKETS_DIR` (par défaut : ceux du projet).
+
+## Recherche augmentée : ChromaDB et LLM local (T23)
+
+La base de connaissances devient une **base vectorielle** : les 10 guides de procédure de `kb/` (Markdown, versionnés) et les 57 articles sont découpés en passages, encodés par MiniLM et rangés dans **ChromaDB**. Le client **Ollama** permet d'appeler un LLM local (réponses de T25). Rien n'est envoyé à un tiers.
+
+| Étape | Choix |
+| --- | --- |
+| Documents | guide = fichier `kb/*.md` avec un en-tête (`id: GUIDE-XXX`, `titre`, `categorie`, `source`) et des sections `##` ; chaque article du CSV devient un document à 3 sections (symptômes, étapes, quand appeler un technicien) |
+| Découpage (chunking) | par section, jamais à cheval sur deux ; blocs entiers (une étape n'est jamais coupée) jusqu'à **90 mots** (MiniLM lit ~128 jetons) ; un bloc plus long est coupé en fenêtres avec **15 mots de chevauchement** ; le texte encodé commence par « titre. section. » |
+| Embeddings | MiniLM (le même encodeur que le modèle), vecteurs normalisés, donnés à Chroma : pas de fonction d'embedding propre à Chroma, rien n'est téléchargé |
+| Base vectorielle | ChromaDB, collection `base_connaissances`, distance cosinus ; serveur Docker (`CHROMA_URL=http://chroma:8000`) ou dossier local `data/chroma` (`CHROMA_URL` vide) ; mise à jour exacte (passages ajoutés, remplacés ou retirés) |
+| Recherche par similarité | `k` passages les plus proches, filtre par catégorie possible ; score = similarité cosinus |
+| Récupération du contexte | candidats `k × 3` → seuil de similarité 0,30 → au plus 2 passages par document → `k` passages ou 400 mots ; blocs « [ID] titre · section » (les seuls identifiants citables) |
+| LLM local | client Ollama (`OLLAMA_URL`, `OLLAMA_MODELE=qwen2.5:3b`) : température 0 et graine fixe ; **sortie structurée** par le schéma JSON d'un modèle Pydantic, validée, corrigée une fois, sinon erreur claire ; serveur absent : `LLMIndisponible` (l'agent répond sans LLM) |
+
+```powershell
+python -m support_agent.rag.ingestion                                      # kb/ + articles → data/chroma (221 passages)
+python -m support_agent.rag.recherche "My VPN keeps disconnecting"         # passages et scores
+python -m support_agent.rag.recherche "printer offline" --contexte         # contexte retenu pour le LLM
+ollama pull qwen2.5:3b                                                     # LLM local (~2 Go)
+python -m support_agent.rag.llm --verifier                                 # serveur, modèle, sortie structurée
+```
+
+Avec Docker (profils : rien de tout cela ne démarre avec un simple `docker compose up`) :
+
+```powershell
+docker compose --profile rag up -d chroma               # ChromaDB (volume « chroma »)
+docker compose --profile rag run --rm index             # ingestion (guides de ./kb en bind mount, lecture seule)
+docker compose --profile llm up -d ollama               # Ollama (volume « ollama »)
+docker compose --profile llm run --rm ollama-modele     # télécharge OLLAMA_MODELE dans le volume
+docker compose --profile mlflow up -d mlflow            # MLflow : http://localhost:5000 (mlflow.db du projet)
+```
+
+L'API expose `GET /kb/recherche?q=...&k=4&categorie=reseau` (connexion requise) : 503 avec la commande à lancer si la base est absente, vide ou injoignable. Pour Ollama avec la carte graphique NVIDIA, ajouter au service `ollama` une réservation `deploy.resources.reservations.devices` (GPU) : non activée par défaut, la CI n'a pas de GPU.
+
+L'étape `index` du pipeline DVC (`dvc repro`) refait l'ingestion quand un guide, la base d'articles ou le code de découpage change, sans toucher au modèle ; son résumé est dans `models/index_kb.json`. Le paquet `.whl` livre les guides ; l'exécutable Windows ne livre pas ChromaDB (la recherche y répond « indisponible », le chat marche comme en 1.0.0).
 
 ## Règles d'escalade
 
@@ -408,18 +447,20 @@ La validation a servi à régler le modèle et surestimait : la mesure finale es
 | --- | --- |
 | `support_agent/` | Cœur : configuration, données, modèle, base de connaissances, escalade |
 | `support_agent/datasets/` | Téléchargement, étiquetage et fusion des sources (Tobi-Bueck, Super User, CLINC150) |
-| `support_agent/api/` | API FastAPI (`/health`, `/predict`, `/chat`, `/tickets`, `/assist`, `/feedback`, `/stats`) |
+| `support_agent/api/` | API FastAPI (`/health`, `/predict`, `/chat`, `/tickets`, `/assist`, `/feedback`, `/stats`, `/kb/recherche`) |
 | `support_agent/avis.py`, `statistiques.py` | Avis des employés, calcul des statistiques |
 | `support_agent/comptes.py`, `securite.py` | Comptes (mots de passe hachés) et jetons JWT, droits par rôle |
 | `support_agent/escalade.py`, `tickets.py` | Règles d'escalade, tickets (création, suivi) |
 | `support_agent/assistant_fichier.py` | Fichier CSV de tickets : lecture, classement par lot, tri |
+| `support_agent/rag/` | Recherche augmentée (T23) : documents, découpage, ChromaDB, contexte, ingestion, client Ollama |
+| `kb/` | Guides de procédure en Markdown (base vectorielle) |
 | `support_agent/ui/` | Interface Streamlit (pages Chat, Track a ticket, A file of tickets, Statistics), client HTTP, système de design (`style.py`, `composants.py`) |
 | `.streamlit/config.toml` | Réglages Streamlit (base des widgets, pas de bouton Deploy) |
 | `data/sample/` | Jeu d'essai versionné (100 tickets, 57 articles, 20 cas du jeu d'or) |
 | `data/eval/` | Jeux d'évaluation écrits à la main : validation (120) et indépendant (126) |
 | `tests/` | Tests pytest |
 | `docs/` | Cadrage (semaine 1), fiches de suivi, résultats des parties, captures du design (`docs/design/`) |
-| `Dockerfile`, `docker-compose.yml` | Image et services (api, ui, train) |
+| `Dockerfile`, `docker-compose.yml` | Image et services (api, ui, train ; chroma, index, ollama, ollama-modele, mlflow en profils) |
 | `dvc.yaml`, `params.yaml`, `dvc.lock`, `data/raw.dvc`, `.dvc/` | Pipeline et données versionnés (DVC) |
 | `support_agent/registre.py`, `models/champion.json` | Suivi MLflow, registre, seuils, promotion, champion |
 | `setup.py`, `MANIFEST.in`, `support_agent/cli.py` | Paquets `.whl` / `.tar.gz` et commandes `support-agent-*` |

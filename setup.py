@@ -7,6 +7,7 @@ sans les déplacer dans le dépôt (la doc et la CI les cherchent dans data/ et 
     data/sample/*        ->  support_agent/donnees/sample/   (base de connaissances…)
     data/eval/*          ->  support_agent/donnees/eval/     (jeux d'évaluation)
     .streamlit/config.toml -> support_agent/donnees/streamlit/config.toml   (thème)
+    kb/*.md              ->  support_agent/donnees/kb/       (guides de la base vectorielle, T23)
 """
 
 from __future__ import annotations
@@ -18,8 +19,9 @@ from setuptools import setup
 from setuptools.command.build_py import build_py
 
 ICI = Path(__file__).resolve().parent
-RESSOURCES = {"data/sample": "sample", "data/eval": "eval", ".streamlit": "streamlit"}
-EXTENSIONS = {".csv", ".json", ".toml"}
+RESSOURCES = {"data/sample": "sample", "data/eval": "eval", ".streamlit": "streamlit",
+              "kb": "kb"}
+EXTENSIONS = {".csv", ".json", ".toml", ".md"}
 
 
 class AvecRessources(build_py):  # type: ignore[misc]

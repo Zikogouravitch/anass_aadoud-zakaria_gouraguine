@@ -89,6 +89,10 @@ INDETERMINE = "INDETERMINE"
 RAW = DATA / "raw"  # téléchargements (hors Git)
 PROCESSED = DATA / "processed"  # jeu d'entraînement construit (hors Git)
 EVAL = _lecture("eval")  # jeux d'évaluation écrits à la main (versionnés)
+# T23 : guides de procédure en Markdown (versionnés) et base vectorielle ChromaDB construite
+# à partir d'eux et des articles (hors Git, refaite par `python -m support_agent.rag.ingestion`)
+KB = dossier("KB_DIR", RACINE / "kb" if DEPUIS_LES_SOURCES else RESSOURCES / "kb")
+CHROMA = dossier("CHROMA_DIR", DATA / "chroma")
 # Secrets Docker (T22) : un fichier par secret, monté en lecture seule par Compose, et
 # seulement dans les services qui en ont besoin (ex. /run/secrets/jwt_secret pour l'API)
 SECRETS = dossier("SECRETS_DIR", Path("/run/secrets"))
@@ -113,11 +117,23 @@ class Settings(BaseSettings):
     seuil_abstention: float = Field(0.50, ge=0.0, le=1.0)
     ollama_active: bool = False
     ollama_url: str = "http://localhost:11434"
+    # T23 : modèle local (3 milliards de paramètres, ~2 Go) et délai d'une génération
+    ollama_modele: str = Field("qwen2.5:3b", min_length=1, max_length=100)
+    ollama_delai: float = Field(120.0, gt=0, le=600)
+    # T23 : serveur ChromaDB (Docker : http://chroma:8000) ; vide = base locale dans CHROMA
+    chroma_url: str = ""
 
     @field_validator("api_url", "ollama_url")
     @classmethod
     def _adresse_http(cls, valeur: str) -> str:
         if not valeur.startswith(("http://", "https://")):
+            raise ValueError("adresse attendue en http:// ou https://")
+        return valeur.rstrip("/")
+
+    @field_validator("chroma_url")
+    @classmethod
+    def _adresse_chroma(cls, valeur: str) -> str:
+        if valeur and not valeur.startswith(("http://", "https://")):
             raise ValueError("adresse attendue en http:// ou https://")
         return valeur.rstrip("/")
 

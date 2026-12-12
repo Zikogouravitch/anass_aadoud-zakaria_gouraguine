@@ -77,8 +77,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # ne s'installe après la construction. Chaque commande doit réussir (aucune erreur masquée).
 # Correctifs de sécurité Debian appliqués à la construction (T22) : l'image de base peut
 # avoir des semaines de retard ; Trivy (CI) les signalait (pam, zlib, zstd).
+# T23 : la CI donne une valeur nouvelle à chaque construction (numéro du run) : les correctifs
+# sont relus à chaque fois, jamais repris d'une couche en cache vieille de plusieurs jours
+# (Trivy a trouvé des correctifs util-linux et glibc absents d'une couche en cache).
+ARG MAJ_SECURITE=locale
 # hadolint ignore=DL3005
-RUN apt-get update \
+RUN echo "correctifs Debian : ${MAJ_SECURITE}" \
+    && apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --uid 1000 agent \
@@ -94,9 +99,15 @@ COPY --from=builder /opt/huggingface /opt/huggingface
 COPY .streamlit ./.streamlit
 COPY data/sample ./data/sample
 COPY data/eval ./data/eval
+# T23 : guides de la base vectorielle (Compose les remplace par un bind mount de ./kb)
+COPY kb ./kb
 COPY support_agent ./support_agent
 
 USER agent
 
 EXPOSE 8000 8501
+# T23 : santé de l'API, vue par `docker ps` et `docker inspect` même sans Compose (docker run).
+# Les services qui ne sont pas l'API (ui, train, index) remplacent ou désactivent ce contrôle.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=4)"]
 CMD ["python", "-m", "uvicorn", "support_agent.api.main:app", "--host", "0.0.0.0", "--port", "8000"]

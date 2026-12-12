@@ -12,12 +12,32 @@
 #
 # Sans modèle entraîné, l'API démarre quand même : /health répond « ok » et /chat
 # renvoie 503 avec la commande à lancer.
+#
+# Profils (T23), lancés seulement à la demande :
+#   docker compose --profile rag up -d chroma           # base vectorielle ChromaDB
+#   docker compose --profile rag run --rm index         # guides kb/ + articles → ChromaDB
+#   docker compose --profile llm up -d ollama           # LLM local (Ollama)
+#   docker compose --profile llm run --rm ollama-modele # télécharge OLLAMA_MODELE (~2 Go)
+#   docker compose --profile mlflow up -d mlflow        # runs et registre : http://localhost:5000
+#
+# Réseaux (T23) : « front » porte ce qui est publié sur le PC (api, ui, mlflow) ; « back »
+# relie l'API aux services internes (chroma, ollama), qui n'ont AUCUN port publié.
+# L'interface n'est que sur « front » : elle ne peut parler qu'à l'API.
 
 name: agent-support-info
 
 x-image: &image
   build: .
   image: agent-support-info:latest
+
+# Journaux (T23) : json-file avec rotation, 3 fichiers de 10 Mo au plus par conteneur
+# (docker compose logs -f api) : un service bavard ne remplit jamais le disque
+x-journaux: &journaux
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
 
 # Sécurité des conteneurs (T22) : système de fichiers en lecture seule (seuls les volumes et
 # /tmp s'écrivent), aucune capacité Linux, pas d'élévation de privilèges, nombre de
@@ -33,7 +53,7 @@ x-securite: &securite
 
 services:
   api:
-    <<: [*image, *securite]
+    <<: [*image, *securite, *journaux]
     # seul service qui lit .env (réglages) et le secret JWT (/run/secrets/jwt_secret)
     env_file:
       - path: .env
@@ -46,11 +66,18 @@ services:
       DATA_DIR: /app/data
       MODELS_DIR: /app/models
       TICKETS_DIR: /app/tickets
+      # T23 : services internes, par leur nom sur le réseau « back » (absents : 503 clair)
+      CHROMA_URL: http://chroma:8000
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODELE: ${OLLAMA_MODELE:-qwen2.5:3b}
     ports:
       - "${API_PORT:-8000}:8000"  # port du PC réglable : API_PORT=8010 docker compose up
+    networks: [front, back]
     volumes:
       - models:/app/models
       - tickets:/app/tickets
+    # contrôle de santé hérité de l'image (HEALTHCHECK du Dockerfile, T23) ; réglé ici plus
+    # serré pour que l'interface démarre dès que l'API répond
     healthcheck:
       test: ["CMD", "python", "-c",
              "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=4)"]
@@ -61,7 +88,7 @@ services:
     restart: unless-stopped
 
   ui:
-    <<: [*image, *securite]
+    <<: [*image, *securite, *journaux]
     # ni .env ni secret : l'interface ne fait que parler à l'API
     command: ["python", "-m", "streamlit", "run", "support_agent/ui/app.py",
               "--server.port", "8501", "--server.address", "0.0.0.0",
@@ -70,6 +97,7 @@ services:
       API_URL: http://api:8000  # nom du service : réseau interne de compose
     ports:
       - "${UI_PORT:-8501}:8501"  # si 8501 est déjà pris : UI_PORT=8511
+    networks: [front]
     depends_on:
       api:
         condition: service_healthy
@@ -83,7 +111,7 @@ services:
     restart: unless-stopped
 
   train:
-    <<: *image
+    <<: [*image, *journaux]
     profiles: ["train"]  # lancé seulement à la demande
     # ni .env ni secret (paramètres : params.yaml). Écrit les téléchargements : pas de
     # lecture seule, mais aucune capacité ni élévation de privilèges
@@ -95,16 +123,135 @@ services:
     environment:
       <<: *chemins
       HF_HUB_OFFLINE: "0"  # les jeux de données sont téléchargés
+    networks: [back]
+    healthcheck:
+      disable: true  # tâche ponctuelle, pas un serveur
     volumes:
       - models:/app/models
       - donnees-brutes:/app/data/raw
       - donnees-construites:/app/data/processed
+
+  # --- T23 : recherche augmentée (profil « rag ») ------------------------------------------
+
+  chroma:
+    <<: *journaux
+    image: chromadb/chroma:1.5.9  # même version que le client (requirements.lock)
+    profiles: ["rag"]
+    networks: [back]  # aucun port publié : seule l'API (et l'ingestion) y accèdent
+    volumes:
+      - chroma:/data  # passages et vecteurs, gardés entre deux démarrages
+    environment:
+      ANONYMIZED_TELEMETRY: "FALSE"
+    cap_drop: [ALL]  # l'image tourne en root : sans capacités, ce root ne peut rien de plus
+    read_only: true  # seul le volume /data s'écrit
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8000 && printf \"GET /api/v2/heartbeat HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q nanosecond <&3'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+
+  index:
+    <<: [*image, *securite, *journaux]
+    profiles: ["rag"]
+    # guides kb/ + articles → passages → vecteurs MiniLM → serveur ChromaDB
+    command: ["python", "-m", "support_agent.rag.ingestion"]
+    environment:
+      <<: *chemins
+      CHROMA_URL: http://chroma:8000
+    networks: [back]
+    volumes:
+      # bind mount en lecture seule : modifier un guide sur le PC, puis relancer l'ingestion,
+      # sans reconstruire l'image
+      - ./kb:/app/kb:ro
+      - models:/app/models  # résumé de l'ingestion (index_kb.json)
+    depends_on:
+      chroma:
+        condition: service_healthy
+    healthcheck:
+      disable: true  # tâche ponctuelle
+
+  # --- T23 : LLM local (profil « llm ») ----------------------------------------------------
+
+  ollama:
+    <<: *journaux
+    image: ollama/ollama:0.40.19
+    profiles: ["llm"]
+    networks: [back]  # aucun port publié (un Ollama du PC garde son port 11434)
+    volumes:
+      - ollama:/root/.ollama  # modèles téléchargés, gardés entre deux démarrages
+    environment:
+      OLLAMA_KEEP_ALIVE: 10m  # modèle gardé en mémoire 10 min après la dernière question
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+
+  ollama-modele:
+    <<: *journaux
+    image: ollama/ollama:0.40.19
+    profiles: ["llm"]
+    # tâche ponctuelle : télécharge le modèle dans le volume du service « ollama »
+    entrypoint: ["ollama"]
+    command: ["pull", "${OLLAMA_MODELE:-qwen2.5:3b}"]
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    networks: [back]
+    depends_on:
+      ollama:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+
+  # --- T23 : MLflow (profil « mlflow ») ----------------------------------------------------
+
+  mlflow:
+    <<: *journaux
+    image: ghcr.io/mlflow/mlflow:v3.18.0  # même version que requirements-dev.lock
+    profiles: ["mlflow"]
+    # runs et registre écrits par `dvc repro` (étape registre) dans mlflow.db, à la racine
+    # du projet : bind mount du dossier du projet, lu par le serveur MLflow
+    working_dir: /projet
+    command: ["mlflow", "server", "--host", "0.0.0.0", "--port", "5000",
+              "--backend-store-uri", "sqlite:///mlflow.db",
+              "--artifacts-destination", "./mlartifacts",
+              "--allowed-hosts", "localhost:*,127.0.0.1:*,mlflow:*"]
+    volumes:
+      - .:/projet
+    ports:
+      - "127.0.0.1:${MLFLOW_PORT:-5000}:5000"  # sur ce PC seulement
+    networks: [front]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+networks:
+  front:
+  back:
 
 volumes:
   models:
   tickets:
   donnees-brutes:
   donnees-construites:
+  chroma:
+  ollama:
 
 # Secrets (T22) : fichier hors Git et hors image (.gitignore, .dockerignore), monté en
 # lecture seule dans /run/secrets/ des seuls services qui le déclarent

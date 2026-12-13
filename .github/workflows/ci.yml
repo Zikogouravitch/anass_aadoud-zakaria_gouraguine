@@ -101,6 +101,14 @@ jobs:
         run: |
           dvc status | tee "$RUNNER_TEMP/statut.txt"
           grep -q "Data and pipelines are up to date" "$RUNNER_TEMP/statut.txt"
+      # data/chroma n'est plus une sortie DVC (ChromaDB réécrit ses fichiers à la lecture) :
+      # « dvc repro » saute l'étape index quand models/index_kb.json est à jour, et la base
+      # vectorielle de ce runner est vide. Elle est construite ici, avec le même contenu.
+      - name: Base vectorielle ChromaDB construite (hors DVC) et identique à dvc.lock
+        shell: bash
+        run: |
+          python -m support_agent.rag.ingestion
+          git diff --exit-code models/index_kb.json   # même empreinte que l'étape index
       - name: Base vectorielle dans l'onglet Summary (T23)
         shell: bash
         run: |

@@ -124,6 +124,19 @@ def test_job_modele(ci: dict[str, Any]) -> None:
     assert rapport["shell"] == "bash"  # pipefail : l'échec passe à travers « tee »
 
 
+def test_base_vectorielle_construite_avant_la_recherche(ci: dict[str, Any]) -> None:
+    """Correctif de la CI 1.1.0 : data/chroma n'est pas une sortie DVC, « dvc repro » ne
+    reconstruit donc pas la base sur un runner neuf ; la recherche échouait (« base
+    vectorielle vide »). L'ingestion est lancée après « dvc status » (pipeline vérifié) et
+    avant la recherche, et son résumé doit rester celui de dvc.lock."""
+    noms = [str(e.get("run", "")) for e in ci["jobs"]["modele"]["steps"]]
+    statut = next(i for i, n in enumerate(noms) if "dvc status" in n)
+    ingestion = next(i for i, n in enumerate(noms) if "support_agent.rag.ingestion" in n)
+    recherche = next(i for i, n in enumerate(noms) if "support_agent.rag.recherche" in n)
+    assert statut < ingestion < recherche
+    assert "git diff --exit-code models/index_kb.json" in noms[ingestion]
+
+
 def test_caches_enregistres_juste_apres_les_telechargements(ci: dict[str, Any]) -> None:
     etapes = ci["jobs"]["modele"]["steps"]
     noms = [str(e.get("uses", "")) + str(e.get("run", "")) for e in etapes]

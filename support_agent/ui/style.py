@@ -347,7 +347,10 @@ table.sa-table { width: 100%; border-collapse: separate; border-spacing: 0; font
 .sa-table td.msg { max-width: 360px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   color: var(--sa-text-2); }
 .sa-table td.mono { font-family: var(--sa-mono); font-size: .75rem; color: var(--sa-text-2); }
-.sa-table td.mono, .sa-table td.delai, .sa-table td.prio, .sa-table td.cat, .sa-table td.tech { white-space: nowrap; }
+.sa-table td.mono, .sa-table td.delai, .sa-table td.prio, .sa-table td.cat, .sa-table td.tech,
+.sa-table td.id, .sa-table td.priorite, .sa-table td.statut { white-space: nowrap; }
+/* résumé : largeur minimale, le tableau défile au lieu d'empiler des lignes très hautes */
+.sa-table td.resume { min-width: 260px; }
 .sa-table td.prio .sa-badge + .sa-badge { margin-left: .25rem; }
 .sa-table tr.critique td:first-child { box-shadow: inset 3px 0 0 var(--sa-danger); }
 .sa-pager { display: flex; align-items: center; justify-content: space-between; font-size: .8125rem;
@@ -437,6 +440,34 @@ table.sa-table { width: 100%; border-collapse: separate; border-spacing: 0; font
 .stApp button[data-variant="pills"][aria-pressed="true"] { background: var(--sa-accent-soft) !important;
   color: var(--sa-accent-text) !important; border-color: var(--sa-accent) !important; }
 .stApp button[data-variant="pills"] * { color: inherit !important; }
+/* boutons segmentés (« View » de la file des tickets) : suivent le thème */
+.stApp button[data-variant="segmented_control"] { background: var(--sa-surface) !important;
+  color: var(--sa-text-2) !important; border-color: var(--sa-border-strong) !important; }
+.stApp button[data-variant="segmented_control"]:hover { color: var(--sa-text) !important;
+  background: var(--sa-surface-2) !important; }
+.stApp button[data-variant="segmented_control"][aria-checked="true"] {
+  background: var(--sa-accent-soft) !important; color: var(--sa-accent-text) !important;
+  border-color: var(--sa-accent) !important; }
+.stApp button[data-variant="segmented_control"] * { color: inherit !important; }
+/* listes déroulantes (st.selectbox) : champ et menu ouvert, au thème clair comme au sombre */
+[data-testid="stSelectbox"] [role="group"] { background: var(--sa-surface) !important;
+  border: 1px solid var(--sa-border-strong) !important; border-radius: 8px !important;
+  box-shadow: var(--sa-shadow-sm); }
+[data-testid="stSelectbox"] [role="group"]:focus-within { border-color: var(--sa-accent) !important;
+  box-shadow: 0 0 0 3px var(--sa-accent-ring) !important; }
+[data-testid="stSelectbox"] button, [data-testid="stSelectbox"] svg { color: var(--sa-text-3) !important;
+  background: transparent !important; }
+[data-testid="stSelectboxVirtualDropdown"] { background: var(--sa-surface) !important;
+  border: 1px solid var(--sa-border-strong) !important; border-radius: 10px !important;
+  box-shadow: var(--sa-shadow-md) !important; }
+[data-testid="stSelectboxVirtualDropdown"] [role="option"] { color: var(--sa-text) !important;
+  background: transparent !important; }
+[data-testid="stSelectboxVirtualDropdown"] [role="option"]:hover,
+[data-testid="stSelectboxVirtualDropdown"] [role="option"][data-focused="true"] {
+  background: var(--sa-surface-3) !important; }
+[data-testid="stSelectboxVirtualDropdown"] [role="option"][aria-selected="true"] {
+  background: var(--sa-accent-soft) !important; color: var(--sa-accent-text) !important; }
+[data-testid="stSelectboxVirtualDropdown"] [role="option"] * { color: inherit !important; }
 [data-testid="stCheckbox"] label > div:first-of-type { background: var(--sa-border-strong) !important; }
 [data-testid="stCheckbox"] label:has(input:checked) > div:first-of-type { background: var(--sa-accent) !important; }
 [data-testid="stCheckbox"] label > div:first-of-type > div { background: #ffffff !important;
@@ -470,6 +501,11 @@ table.sa-table { width: 100%; border-collapse: separate; border-spacing: 0; font
 [data-testid="stExpander"] svg { color: var(--sa-text-3) !important; }
 
 [data-testid="stAlertContainer"] { border-radius: 10px !important; border: 1px solid var(--sa-border); }
+/* fond des messages : celui du thème (sinon fond clair de Streamlit en mode sombre) */
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentInfo"]) { background: var(--sa-accent-soft) !important; }
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentError"]) { background: var(--sa-danger-soft) !important; }
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) { background: var(--sa-success-soft) !important; }
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentWarning"]) { background: var(--sa-warning-soft) !important; }
 [data-testid="stAlertContentError"], [data-testid="stAlertContentError"] * { color: var(--sa-danger) !important; }
 [data-testid="stAlertContentSuccess"], [data-testid="stAlertContentSuccess"] * { color: var(--sa-success) !important; }
 [data-testid="stAlertContentInfo"], [data-testid="stAlertContentInfo"] * { color: var(--sa-accent-text) !important; }

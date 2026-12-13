@@ -8,6 +8,9 @@
 [browser]
 gatherUsageStats = false
 
+[server]
+maxUploadSize = 2                  # Mo : même limite que l'API (/assist/csv, 2 Mo)
+
 [client]
 toolbarMode = "minimal"            # pas de bouton « Deploy »
 showSidebarNavigation = false      # la navigation est celle de l'application

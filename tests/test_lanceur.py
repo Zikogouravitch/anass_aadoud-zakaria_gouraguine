@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ast
 import http.server
+import importlib
 import json
 import sys
 import threading
@@ -16,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import uvicorn
 
 from support_agent import config, lanceur
 from support_agent.comptes import Comptes, Role
@@ -177,6 +179,26 @@ def test_l_exe_contient_tous_les_modules_du_projet() -> None:
     assert not any(m.endswith("__init__") for m in modules)
 
 
+def test_l_exe_contient_la_boucle_et_les_protocoles_d_uvicorn() -> None:
+    """Régression de l'exe 1.1.0 (avant publication) : depuis uvicorn 0.49, loops/,
+    protocols/, lifespan/ et middleware/ n'ont plus de __init__.py ; collect_submodules
+    ne les voyait plus et l'API s'arrêtait (« No module named 'uvicorn.loops' »)."""
+    texte = SPEC.read_text(encoding="utf-8")
+    assert 'collect_submodules("uvicorn")' not in texte
+    arbre = ast.parse(texte)
+    noms = {"DOSSIER_UVICORN", "UVICORN", "VITAUX"}
+    affectations: list[ast.stmt] = [n for n in arbre.body if isinstance(n, ast.Assign)
+                    and any(isinstance(c, ast.Name) and c.id in noms for c in n.targets)]
+    espace: dict[str, object] = {"Path": Path, "uvicorn": uvicorn}
+    exec(compile(ast.Module(affectations, []), str(SPEC), "exec"), espace)  # noqa: S102
+    modules = set(espace["UVICORN"])  # type: ignore[call-overload]
+    vitaux = espace["VITAUX"]
+    assert isinstance(vitaux, set) and vitaux <= modules
+    for module in vitaux:  # ces modules existent bien dans la version installée
+        importlib.import_module(module)
+    assert "uvicorn.loops.auto" in vitaux and "manquants" in texte
+
+
 def test_chromadb_hors_de_l_exe() -> None:
     """T23 : ChromaDB et ses dépendances ne sont pas livrés dans l'exe (la recherche y
     répond « indisponible », le chat marche comme en 1.0.0)."""
@@ -201,6 +223,14 @@ def test_options_de_l_interface() -> None:
     assert options["global.developmentMode"] is False and options["logger.level"] == "warning"
     assert options["theme.base"] == "light" and options["client.toolbarMode"] == "minimal"
     assert options["client.showSidebarNavigation"] is False  # booléen, pas "false"
+    # entier, pas "2" : en texte, st.chat_input et st.file_uploader plantaient dans l'exe
+    assert options["server.maxUploadSize"] == 2 and type(options["server.maxUploadSize"]) is int
+    # chaque option a le type que Streamlit attend (celui de sa valeur par défaut)
+    from streamlit import config as config_streamlit
+    for nom, valeur in options.items():
+        defaut = config_streamlit._config_options_template[nom].default_val  # type: ignore[index]
+        if isinstance(defaut, bool | int) and nom != "server.port":
+            assert type(valeur) is type(defaut), (nom, valeur)
     assert lanceur.options_interface(1, "x", navigateur=True)["server.headless"] is False
 
 

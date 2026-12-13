@@ -1,0 +1,734 @@
+{
+  "questions": 64,
+  "statuts": {
+    "abstention": 25,
+    "reponse": 37,
+    "indisponible": 2
+  },
+  "taux_reponse": 0.685,
+  "abstention_sans_reponse": 1.0,
+  "sources_correctes": 0.946,
+  "etapes_retirees": 0.07,
+  "duree_moyenne_s": 10.42,
+  "duree_p95_s": 19.19,
+  "details": [
+    {
+      "id": "R01",
+      "repondable": true,
+      "statut": "abstention",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 0,
+      "duree_s": 22.93
+    },
+    {
+      "id": "R02",
+      "repondable": true,
+      "statut": "abstention",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 0,
+      "duree_s": 8.3
+    },
+    {
+      "id": "R03",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "GUIDE-VPN"
+      ],
+      "source_correcte": true,
+      "etapes": 1,
+      "etapes_retirees": 0,
+      "duree_s": 8.65
+    },
+    {
+      "id": "R04",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "GUIDE-WIFI"
+      ],
+      "source_correcte": true,
+      "etapes": 2,
+      "etapes_retirees": 0,
+      "duree_s": 13.78
+    },
+    {
+      "id": "R05",
+      "repondable": true,
+      "statut": "abstention",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 0,
+      "duree_s": 6.55
+    },
+    {
+      "id": "R06",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "KB-NET-07"
+      ],
+      "source_correcte": true,
+      "etapes": 1,
+      "etapes_retirees": 0,
+      "duree_s": 10.56
+    },
+    {
+      "id": "R07",
+      "repondable": true,
+      "statut": "indisponible",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 0,
+      "duree_s": 11.14
+    },
+    {
+      "id": "R08",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "KB-NET-08"
+      ],
+      "source_correcte": true,
+      "etapes": 1,
+      "etapes_retirees": 0,
+      "duree_s": 7.07
+    },
+    {
+      "id": "R09",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "KB-NET-04"
+      ],
+      "source_correcte": true,
+      "etapes": 3,
+      "etapes_retirees": 0,
+      "duree_s": 10.02
+    },
+    {
+      "id": "R10",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "KB-ACC-01"
+      ],
+      "source_correcte": true,
+      "etapes": 1,
+      "etapes_retirees": 0,
+      "duree_s": 8.8
+    },
+    {
+      "id": "R11",
+      "repondable": true,
+      "statut": "abstention",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 1,
+      "duree_s": 8.3
+    },
+    {
+      "id": "R12",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "KB-ACC-02"
+      ],
+      "source_correcte": true,
+      "etapes": 3,
+      "etapes_retirees": 2,
+      "duree_s": 34.24
+    },
+    {
+      "id": "R13",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "KB-ACC-04"
+      ],
+      "source_correcte": true,
+      "etapes": 4,
+      "etapes_retirees": 0,
+      "duree_s": 19.29
+    },
+    {
+      "id": "R14",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "KB-ACC-07"
+      ],
+      "source_correcte": false,
+      "etapes": 1,
+      "etapes_retirees": 0,
+      "duree_s": 10.25
+    },
+    {
+      "id": "R15",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "KB-ACC-03"
+      ],
+      "source_correcte": true,
+      "etapes": 2,
+      "etapes_retirees": 0,
+      "duree_s": 13.45
+    },
+    {
+      "id": "R16",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "KB-ACC-07"
+      ],
+      "source_correcte": true,
+      "etapes": 4,
+      "etapes_retirees": 0,
+      "duree_s": 15.22
+    },
+    {
+      "id": "R17",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "KB-ACC-08"
+      ],
+      "source_correcte": true,
+      "etapes": 2,
+      "etapes_retirees": 0,
+      "duree_s": 13.0
+    },
+    {
+      "id": "R18",
+      "repondable": true,
+      "statut": "abstention",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 0,
+      "duree_s": 4.66
+    },
+    {
+      "id": "R19",
+      "repondable": true,
+      "statut": "abstention",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 0,
+      "duree_s": 7.7
+    },
+    {
+      "id": "R20",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "KB-SEC-01"
+      ],
+      "source_correcte": true,
+      "etapes": 2,
+      "etapes_retirees": 0,
+      "duree_s": 11.54
+    },
+    {
+      "id": "R21",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "KB-SEC-02"
+      ],
+      "source_correcte": true,
+      "etapes": 2,
+      "etapes_retirees": 0,
+      "duree_s": 13.78
+    },
+    {
+      "id": "R22",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "GUIDE-SECURITE",
+        "KB-SEC-06"
+      ],
+      "source_correcte": true,
+      "etapes": 6,
+      "etapes_retirees": 0,
+      "duree_s": 27.75
+    },
+    {
+      "id": "R23",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "KB-SEC-04"
+      ],
+      "source_correcte": true,
+      "etapes": 2,
+      "etapes_retirees": 0,
+      "duree_s": 11.24
+    },
+    {
+      "id": "R24",
+      "repondable": true,
+      "statut": "abstention",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 0,
+      "duree_s": 5.17
+    },
+    {
+      "id": "R25",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "KB-SEC-02"
+      ],
+      "source_correcte": true,
+      "etapes": 2,
+      "etapes_retirees": 0,
+      "duree_s": 10.01
+    },
+    {
+      "id": "R26",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "GUIDE-IMPRESSION",
+        "KB-HW-01"
+      ],
+      "source_correcte": true,
+      "etapes": 4,
+      "etapes_retirees": 0,
+      "duree_s": 13.9
+    },
+    {
+      "id": "R27",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "GUIDE-IMPRESSION"
+      ],
+      "source_correcte": true,
+      "etapes": 2,
+      "etapes_retirees": 0,
+      "duree_s": 19.19
+    },
+    {
+      "id": "R28",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "GUIDE-IMPRESSION"
+      ],
+      "source_correcte": true,
+      "etapes": 2,
+      "etapes_retirees": 0,
+      "duree_s": 16.35
+    },
+    {
+      "id": "R29",
+      "repondable": true,
+      "statut": "abstention",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 2,
+      "duree_s": 10.12
+    },
+    {
+      "id": "R30",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "KB-HW-05"
+      ],
+      "source_correcte": true,
+      "etapes": 5,
+      "etapes_retirees": 0,
+      "duree_s": 15.22
+    },
+    {
+      "id": "R31",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "KB-HW-02"
+      ],
+      "source_correcte": true,
+      "etapes": 1,
+      "etapes_retirees": 0,
+      "duree_s": 10.32
+    },
+    {
+      "id": "R32",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "KB-HW-03"
+      ],
+      "source_correcte": true,
+      "etapes": 3,
+      "etapes_retirees": 0,
+      "duree_s": 15.7
+    },
+    {
+      "id": "R33",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "KB-HW-04"
+      ],
+      "source_correcte": true,
+      "etapes": 5,
+      "etapes_retirees": 0,
+      "duree_s": 16.62
+    },
+    {
+      "id": "R34",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "KB-SW-04"
+      ],
+      "source_correcte": true,
+      "etapes": 4,
+      "etapes_retirees": 0,
+      "duree_s": 17.79
+    },
+    {
+      "id": "R35",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "GUIDE-POSTE"
+      ],
+      "source_correcte": true,
+      "etapes": 3,
+      "etapes_retirees": 1,
+      "duree_s": 13.35
+    },
+    {
+      "id": "R36",
+      "repondable": true,
+      "statut": "abstention",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 0,
+      "duree_s": 7.6
+    },
+    {
+      "id": "R37",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "GUIDE-OUTLOOK-TEAMS",
+        "KB-SW-02"
+      ],
+      "source_correcte": true,
+      "etapes": 2,
+      "etapes_retirees": 0,
+      "duree_s": 10.5
+    },
+    {
+      "id": "R38",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "GUIDE-OUTLOOK-TEAMS"
+      ],
+      "source_correcte": true,
+      "etapes": 1,
+      "etapes_retirees": 1,
+      "duree_s": 14.81
+    },
+    {
+      "id": "R39",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "GUIDE-OUTLOOK-TEAMS"
+      ],
+      "source_correcte": true,
+      "etapes": 2,
+      "etapes_retirees": 0,
+      "duree_s": 15.57
+    },
+    {
+      "id": "R40",
+      "repondable": true,
+      "statut": "indisponible",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 0,
+      "duree_s": 18.39
+    },
+    {
+      "id": "R41",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "KB-SW-09"
+      ],
+      "source_correcte": true,
+      "etapes": 1,
+      "etapes_retirees": 0,
+      "duree_s": 9.7
+    },
+    {
+      "id": "R42",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "GUIDE-POSTE"
+      ],
+      "source_correcte": true,
+      "etapes": 3,
+      "etapes_retirees": 0,
+      "duree_s": 9.4
+    },
+    {
+      "id": "R43",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "KB-SW-03"
+      ],
+      "source_correcte": true,
+      "etapes": 4,
+      "etapes_retirees": 0,
+      "duree_s": 11.91
+    },
+    {
+      "id": "R44",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "KB-BIL-01"
+      ],
+      "source_correcte": true,
+      "etapes": 4,
+      "etapes_retirees": 0,
+      "duree_s": 14.32
+    },
+    {
+      "id": "R45",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "KB-BIL-07"
+      ],
+      "source_correcte": false,
+      "etapes": 1,
+      "etapes_retirees": 0,
+      "duree_s": 10.03
+    },
+    {
+      "id": "R46",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "GUIDE-FACTURATION"
+      ],
+      "source_correcte": true,
+      "etapes": 2,
+      "etapes_retirees": 0,
+      "duree_s": 12.79
+    },
+    {
+      "id": "R47",
+      "repondable": true,
+      "statut": "abstention",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 0,
+      "duree_s": 6.64
+    },
+    {
+      "id": "R48",
+      "repondable": true,
+      "statut": "abstention",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 0,
+      "duree_s": 6.06
+    },
+    {
+      "id": "R49",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "KB-BIL-06"
+      ],
+      "source_correcte": true,
+      "etapes": 4,
+      "etapes_retirees": 0,
+      "duree_s": 14.52
+    },
+    {
+      "id": "R50",
+      "repondable": true,
+      "statut": "reponse",
+      "sources": [
+        "KB-OUT-01"
+      ],
+      "source_correcte": true,
+      "etapes": 1,
+      "etapes_retirees": 0,
+      "duree_s": 7.0
+    },
+    {
+      "id": "R51",
+      "repondable": true,
+      "statut": "abstention",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 0,
+      "duree_s": 10.58
+    },
+    {
+      "id": "R52",
+      "repondable": true,
+      "statut": "abstention",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 0,
+      "duree_s": 4.16
+    },
+    {
+      "id": "R53",
+      "repondable": true,
+      "statut": "abstention",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 0,
+      "duree_s": 4.23
+    },
+    {
+      "id": "R54",
+      "repondable": true,
+      "statut": "abstention",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 0,
+      "duree_s": 6.52
+    },
+    {
+      "id": "N01",
+      "repondable": false,
+      "statut": "abstention",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 0,
+      "duree_s": 3.0
+    },
+    {
+      "id": "N02",
+      "repondable": false,
+      "statut": "abstention",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 0,
+      "duree_s": 0.05
+    },
+    {
+      "id": "N03",
+      "repondable": false,
+      "statut": "abstention",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 0,
+      "duree_s": 0.05
+    },
+    {
+      "id": "N04",
+      "repondable": false,
+      "statut": "abstention",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 0,
+      "duree_s": 0.03
+    },
+    {
+      "id": "N05",
+      "repondable": false,
+      "statut": "abstention",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 0,
+      "duree_s": 6.81
+    },
+    {
+      "id": "N06",
+      "repondable": false,
+      "statut": "abstention",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 0,
+      "duree_s": 0.09
+    },
+    {
+      "id": "N07",
+      "repondable": false,
+      "statut": "abstention",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 0,
+      "duree_s": 0.25
+    },
+    {
+      "id": "N08",
+      "repondable": false,
+      "statut": "abstention",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 0,
+      "duree_s": 0.11
+    },
+    {
+      "id": "N09",
+      "repondable": false,
+      "statut": "abstention",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 0,
+      "duree_s": 0.06
+    },
+    {
+      "id": "N10",
+      "repondable": false,
+      "statut": "abstention",
+      "sources": [],
+      "source_correcte": false,
+      "etapes": 0,
+      "etapes_retirees": 0,
+      "duree_s": 0.02
+    }
+  ],
+  "modele": "qwen2.5:3b"
+}

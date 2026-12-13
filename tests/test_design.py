@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from support_agent.assistant_fichier import MAX_OCTETS
 from support_agent.config import RACINE
 from support_agent.ui import composants as ui
 from support_agent.ui import style
@@ -73,6 +74,26 @@ def test_css_central_sans_couleurs_en_dur() -> None:
     assert couleurs <= {"#ffffff", "#000"}, couleurs
     assert style.variables("dark").startswith(":root{--sa-bg:#0c0e13;")
     assert "color-scheme:dark" in style.variables("dark")
+
+
+@pytest.mark.parametrize("selecteur", [
+    '[data-testid="stSelectbox"] [role="group"]',         # champ des listes déroulantes
+    '[data-testid="stSelectboxVirtualDropdown"]',         # menu ouvert
+    'button[data-variant="segmented_control"]',           # « View » de la file des tickets
+    '[data-testid="stAlertContainer"]:has([data-testid="stAlertContentInfo"])',  # st.info
+])
+def test_widgets_natifs_suivent_le_theme(selecteur: str) -> None:
+    """Widgets dont Streamlit garde le fond clair (config.toml) : sans ces règles, ils restaient
+    blancs en mode sombre, avec un texte clair illisible (constaté sur la 1.1.0)."""
+    regle = re.search(re.escape(selecteur) + r"\s*\{([^}]*)\}", style.CSS)
+    assert regle is not None, selecteur
+    assert "background: var(--sa-" in regle.group(1)
+
+
+def test_tableau_identifiants_sur_une_ligne() -> None:
+    """« INC-00001 » ne se coupe pas ; le résumé garde une largeur lisible (le tableau défile)."""
+    assert ".sa-table td.id" in style.CSS
+    assert re.search(r"\.sa-table td\.resume \{ min-width: \d+px; \}", style.CSS)
 
 
 # --- thème : bouton, cookie, déconnexion ---------------------------------------------------
@@ -282,5 +303,7 @@ def test_reglages_streamlit_et_docker() -> None:
     assert reglages["theme"]["base"] == "light"  # le sombre est géré par l'application
     assert reglages["theme"]["primaryColor"] == style.TOKENS["light"]["accent"]
     assert reglages["theme"]["backgroundColor"] == style.TOKENS["light"]["bg"]
+    # même limite que l'API (assistant_fichier.MAX_OCTETS) : l'écran n'annonce plus « 200MB »
+    assert reglages["server"]["maxUploadSize"] * 1024 * 1024 == MAX_OCTETS
     assert "COPY .streamlit ./.streamlit" in (RACINE / "Dockerfile").read_text(encoding="utf-8")
     assert ".streamlit" not in (RACINE / ".dockerignore").read_text(encoding="utf-8").split()

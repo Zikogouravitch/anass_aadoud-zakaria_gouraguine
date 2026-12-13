@@ -204,23 +204,90 @@ stages:
       size: 4572
     - path: support_agent/rag/index.py
       hash: md5
-      md5: e9eec19e866ae555359188d55901bbe0
-      size: 6744
+      md5: 9cdd7a8c66c0b559930532662d85145f
+      size: 6960
     - path: support_agent/rag/ingestion.py
       hash: md5
-      md5: 9bef83682d168a40d742851fbdf9ed89
-      size: 4650
+      md5: 2e3eef3b9175658901b7186e2de64e54
+      size: 4892
     - path: support_agent/rag/securite.py
       hash: md5
-      md5: e3753a4adfa2f681843065862afcbe3e
-      size: 5656
+      md5: ecba1fda4b0df3c0efb5aa6debf6d123
+      size: 7474
     outs:
-    - path: data/chroma
-      hash: md5
-      md5: a6043e347787d13ed14e8ede00b29ee5.dir
-      size: 1527972
-      nfiles: 5
     - path: models/index_kb.json
       hash: md5
       md5: 88a461a058a55f03a11edcd877f5d9de
       size: 431
+  securite:
+    cmd: python -m support_agent.rag.attaques
+    deps:
+    - path: data/eval/conversations.json
+      hash: md5
+      md5: fa74ce0956586bbd2215d44c2fa81a6e
+      size: 7272
+    - path: data/eval/jeu_validation.csv
+      hash: md5
+      md5: 9916949c8091981f8b56f0c3684c3227
+      size: 9119
+    - path: data/eval/rag/attaques.csv
+      hash: md5
+      md5: 30ebbaecf6c63e4f2d3584fe3a31b956
+      size: 3658
+    - path: data/eval/rag/questions.csv
+      hash: md5
+      md5: 9e7ae53be65d4ebe0b78eba2aa98c220
+      size: 4943
+    - path: data/sample/jeu_or.csv
+      hash: md5
+      md5: 83bce143607994e27482ba0f4bd1b885
+      size: 1914
+    - path: data/sample/tobi_bueck_extrait.csv
+      hash: md5
+      md5: af9733ce9183ff8096df263cc76e3eb3
+      size: 44347
+    - path: kb/vpn.md
+      hash: md5
+      md5: 5a5ee0a976bcee73018f57bc99179dee
+      size: 2132
+    - path: support_agent/rag/attaques.py
+      hash: md5
+      md5: 4278215ea41ebb770c7156464041cd72
+      size: 11601
+    - path: support_agent/rag/ingestion.py
+      hash: md5
+      md5: 2e3eef3b9175658901b7186e2de64e54
+      size: 4892
+    - path: support_agent/rag/securite.py
+      hash: md5
+      md5: ecba1fda4b0df3c0efb5aa6debf6d123
+      size: 7474
+    outs:
+    - path: models/securite_rag.json
+      hash: md5
+      md5: 21b720b19a1cf1dd7afac4a334c7fe6d
+      size: 401
+  eval_rag:
+    cmd: python -m support_agent.rag.evaluation
+    deps:
+    - path: data/eval/rag/questions.csv
+      hash: md5
+      md5: 9e7ae53be65d4ebe0b78eba2aa98c220
+      size: 4943
+    - path: models/index_kb.json
+      hash: md5
+      md5: 88a461a058a55f03a11edcd877f5d9de
+      size: 431
+    - path: support_agent/rag/contexte.py
+      hash: md5
+      md5: 7d3aa52440c0cbb047731bd9e38d32e9
+      size: 2609
+    - path: support_agent/rag/evaluation.py
+      hash: md5
+      md5: 737d73b06422ad0d0cca2129cc114a9d
+      size: 12334
+    outs:
+    - path: models/eval_rag.json
+      hash: md5
+      md5: 7d2b6c498ec22a84130eb8a9461c991d
+      size: 19901

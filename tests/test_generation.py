@@ -351,6 +351,7 @@ def test_services_generateur(monkeypatch: pytest.MonkeyPatch, base: IndexVectori
     svc = main.Services(Bouchon(), Conversations(None), Tickets(None), index=base)
     assert svc.generateur is None  # OLLAMA_ACTIVE=false
     reglages.ollama_active = True
+    svc = main.Services(Bouchon(), Conversations(None), Tickets(None), index=base)
     monkeypatch.setattr(main, "ClientOllama", lambda: "client")
     g = svc.generateur
     assert isinstance(g, Generateur) and g.index is base and svc.generateur is g

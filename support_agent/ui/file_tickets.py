@@ -129,7 +129,7 @@ def actions_ticket(client: ClientAPI, t: dict[str, Any], moi: str) -> None:
 
 
 def export(client: ClientAPI) -> None:
-    if st.button("Export CSV", icon=":material/download:", key="exporter"):
+    if st.button("Export CSV", icon=":material/download:", key="exporter", width="stretch"):
         try:
             st.session_state.export_csv = client.export_csv()
         except ErreurAuthentification as e:
@@ -140,11 +140,11 @@ def export(client: ClientAPI) -> None:
     if st.session_state.get("export_csv"):
         st.download_button("Download tickets.csv", st.session_state.export_csv,
                            file_name="tickets.csv", mime="text/csv", key="telecharger",
-                           icon=":material/file_download:")
+                           icon=":material/file_download:", width="stretch")
 
 
 def onglet_file(client: ClientAPI, moi: str) -> None:
-    gauche, droite = st.columns([5, 1.2], vertical_alignment="bottom")
+    gauche, droite = st.columns([4, 1.3], vertical_alignment="bottom")
     gauche.html(ui.entete("Ticket queue", "Pick a ticket, update it and keep the employee "
                           "informed."))
     with droite:

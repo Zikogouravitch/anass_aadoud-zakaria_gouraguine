@@ -148,6 +148,9 @@ def test_installe_hors_du_projet_l_api_repond(paquets: dict[str, Path], tmp_path
                 break
             except OSError:
                 time.sleep(0.5)
+        # llm : False (OLLAMA_ACTIVE=false hérité de conftest), ou None si /health répond
+        # avant la fin de la décision, faite en arrière-plan au démarrage
+        assert sante.pop("llm", "absent") in (False, None)
         assert sante == {"status": "ok", "modele_charge": False, "version": __version__}
     finally:
         api.terminate()

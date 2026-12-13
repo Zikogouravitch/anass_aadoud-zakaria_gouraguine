@@ -175,6 +175,42 @@ def pages_autorisees(technicien: bool) -> list[str]:
     return [p for p, (_, _, reservee) in PAGES.items() if technicien or not reservee]
 
 
+def basculer_llm() -> None:
+    """Rappel de l'interrupteur : demande à l'API d'activer / désactiver le LLM local."""
+    try:
+        st.session_state.etat_llm = client().changer_llm(bool(st.session_state.get("llm-actif")))
+        st.session_state.pop("erreur_llm", None)
+    except ErreurAuthentification as e:
+        deconnecter(str(e))
+    except ErreurAPI as e:  # Ollama arrêté ou modèle absent : l'interrupteur revient à off
+        st.session_state.erreur_llm = str(e)
+        st.session_state.pop("etat_llm", None)
+
+
+def zone_llm() -> None:
+    """Technicien : LLM local (Ollama) détecté au démarrage, activable sans redémarrer."""
+    if "etat_llm" not in st.session_state:
+        try:
+            st.session_state.etat_llm = client().etat_llm()
+        except ErreurAPI:
+            return  # API injoignable : la page affiche déjà l'erreur
+    etat = st.session_state.etat_llm
+    st.html(ui.nav_label("Assistant"))
+    with st.container(key="llm"):
+        st.session_state["llm-actif"] = bool(etat["actif"])
+        st.toggle(f"Local AI · {etat['modele']}", key="llm-actif", on_change=basculer_llm,
+                  help="AI-written steps with sources and structured ticket drafts. "
+                       "Off: validated articles and rule-based drafts.")
+        if st.session_state.get("erreur_llm"):
+            st.html(ui.encadre(str(st.session_state.erreur_llm), "danger", "error"))
+            return
+        st.html(f'<div class="sa-card-sub">{ui.esc(etat["raison"])}</div>')
+        if etat["actif"] and not etat.get("reponses"):
+            st.html(ui.encadre("Vector base not available (not built yet, or Windows app "
+                               "without ChromaDB): answers use the validated articles, the AI "
+                               "writes ticket drafts only.", "info", "info"))
+
+
 def barre_laterale(technicien: bool, page: str) -> None:
     with st.sidebar:
         st.html(ui.marque())
@@ -184,6 +220,8 @@ def barre_laterale(technicien: bool, page: str) -> None:
                 libelle, icone, _ = PAGES[cle]
                 st.button(libelle, icon=icone, key=f"nav-{cle}", on_click=aller, args=(cle,),
                           type="primary" if cle == page else "secondary", width="stretch")
+        if technicien:
+            zone_llm()
         st.html(ui.nav_label("Account"))
         with st.container(key="compte"):
             st.html(ui.utilisateur(str(st.session_state.get("nom")), technicien))

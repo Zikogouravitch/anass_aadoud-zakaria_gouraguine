@@ -197,6 +197,16 @@ class Reponse:
 Extracteur = Callable[[str], dict[str, Any]]
 
 
+def nom_equipe(groupe: str) -> str:
+    """« the Network team », mais « the Security team » (et non « Security team team ») et
+    « Service desk N1 (triage) » tel quel."""
+    if groupe.lower().endswith("team"):
+        return f"the {groupe}"
+    if "(" in groupe:
+        return groupe
+    return f"the {groupe} team"
+
+
 class Moteur:
     def __init__(self, modele: Modele, tickets: Tickets | None = None,
                  extracteur: Extracteur | None = None,
@@ -349,7 +359,7 @@ class Moteur:
             raise RuntimeError("aucun stockage de tickets configuré")
         t = self.tickets.creer(brouillon(conv))
         conv.ticket_id = t.id
-        texte = (f"Ticket {t.id} is created for the {t.groupe} team (priority {t.priorite}). "
+        texte = (f"Ticket {t.id} is created for {nom_equipe(t.groupe)} (priority {t.priorite}). "
                  f"A technician will contact you within {t.delai}. Keep this number to "
                  "follow your ticket in the « Track a ticket » tab.")
         return Reponse(conv.id, Etat.TICKET_CREE, texte, prediction=conv.prediction,

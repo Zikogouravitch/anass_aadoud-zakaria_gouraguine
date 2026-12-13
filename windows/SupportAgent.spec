@@ -44,8 +44,18 @@ MODULES = sorted(
     nom for nom in (".".join(p.relative_to(RACINE).with_suffix("").parts).removesuffix(".__init__")
                     for p in (RACINE / "support_agent").rglob("*.py"))
     if nom not in HORS_EXE)
-caches = (MODULES + collect_submodules("uvicorn")
-          + collect_submodules("streamlit.runtime") + ["sklearn.svm", "sklearn.calibration"])
+# uvicorn >= 0.49 : loops, protocols, lifespan et middleware n'ont plus de __init__.py ;
+# collect_submodules sur uvicorn ne les voit plus, et l'API de l'exe s'arrêtait au démarrage
+# (« No module named 'uvicorn.loops' », uvicorn les importe par leur nom). Ils sont lus
+# dans les fichiers, comme les modules du projet.
+import uvicorn  # noqa: E402
+
+DOSSIER_UVICORN = Path(uvicorn.__file__).parent
+UVICORN = sorted(
+    ".".join(("uvicorn", *p.relative_to(DOSSIER_UVICORN).with_suffix("").parts)).removesuffix(".__init__")
+    for p in DOSSIER_UVICORN.rglob("*.py"))
+caches = (MODULES + UVICORN + collect_submodules("streamlit.runtime")
+          + ["sklearn.svm", "sklearn.calibration"])
 
 a = Analysis(  # noqa: F821
     [str(RACINE / "windows" / "SupportAgent.py")],
@@ -61,7 +71,10 @@ a = Analysis(  # noqa: F821
     noarchive=False,
 )
 # Un module du projet absent de l'exe le casserait au lancement : la construction s'arrête.
-manquants = sorted(set(MODULES) - {nom for nom, *_ in a.pure})
+# idem pour les modules qu'uvicorn importe par leur nom (boucle, protocoles HTTP, lifespan)
+VITAUX = {"uvicorn.loops.auto", "uvicorn.loops.asyncio", "uvicorn.protocols.http.auto",
+          "uvicorn.protocols.http.h11_impl", "uvicorn.lifespan.on"}
+manquants = sorted((set(MODULES) | VITAUX) - {nom for nom, *_ in a.pure})
 if manquants:
     raise SystemExit(f"modules du projet absents de l'exe : {manquants}")
 print(f"exe : {len(MODULES)} modules du projet inclus")

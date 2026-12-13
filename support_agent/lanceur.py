@@ -111,13 +111,9 @@ def attendre_api(url: str, delai: float = 180.0, modele: bool = False) -> dict[s
 def options_interface(port: int, url_api: str, navigateur: bool) -> dict[str, Any]:
     """Réglages Streamlit de l'exe : thème du projet, port choisi, mode production, et
     écoute sur 127.0.0.1 seulement (pas d'alerte du pare-feu Windows, rien d'exposé au réseau)."""
-    from support_agent.cli import options_streamlit
+    from support_agent.cli import reglages_streamlit
 
-    options: dict[str, Any] = {}
-    for option in options_streamlit():
-        cle, valeur = option.removeprefix("--").split("=", 1)
-        options[cle] = {"true": True, "false": False}.get(valeur, valeur)
-    return options | {
+    return reglages_streamlit() | {
         "server.port": port, "server.address": "127.0.0.1", "browser.serverAddress": "localhost",
         "server.headless": not navigateur, "server.fileWatcherType": "none",
         "server.runOnSave": False, "global.developmentMode": False,

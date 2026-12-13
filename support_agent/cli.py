@@ -39,13 +39,14 @@ def api(argv: list[str] | None = None) -> None:
     uvicorn.run("support_agent.api.main:app", host=args.host, port=args.port)
 
 
-def options_streamlit(fichier: Path = config.THEME_STREAMLIT) -> list[str]:
-    """Le fichier .streamlit/config.toml du projet en options de ligne de commande : Streamlit
-    ne lit ce fichier que dans le dossier courant, or le paquet se lance de n'importe où."""
+def reglages_streamlit(fichier: Path = config.THEME_STREAMLIT) -> dict[str, Any]:
+    """Le fichier .streamlit/config.toml du projet, aplati (« theme.base » : valeur), avec les
+    types du fichier (booléen, entier, texte). L'exe passe ces valeurs telles quelles à
+    Streamlit : un entier lu comme texte (« 2 » pour server.maxUploadSize) cassait
+    st.chat_input et st.file_uploader."""
     if not fichier.is_file():
-        return []
-    reglages: dict[str, Any] = tomllib.loads(fichier.read_text(encoding="utf-8"))
-    options: list[str] = []
+        return {}
+    options: dict[str, Any] = {}
 
     def aplatir(prefixe: str, valeurs: dict[str, Any]) -> None:
         for cle, valeur in valeurs.items():
@@ -53,11 +54,17 @@ def options_streamlit(fichier: Path = config.THEME_STREAMLIT) -> list[str]:
             if isinstance(valeur, dict):
                 aplatir(nom, valeur)
             else:
-                texte = str(valeur).lower() if isinstance(valeur, bool) else str(valeur)
-                options.append(f"--{nom}={texte}")
+                options[nom] = valeur
 
-    aplatir("", reglages)
+    aplatir("", tomllib.loads(fichier.read_text(encoding="utf-8")))
     return options
+
+
+def options_streamlit(fichier: Path = config.THEME_STREAMLIT) -> list[str]:
+    """Le fichier .streamlit/config.toml du projet en options de ligne de commande : Streamlit
+    ne lit ce fichier que dans le dossier courant, or le paquet se lance de n'importe où."""
+    return [f"--{nom}={str(valeur).lower() if isinstance(valeur, bool) else valeur}"
+            for nom, valeur in reglages_streamlit(fichier).items()]
 
 
 def ui(argv: list[str] | None = None) -> None:

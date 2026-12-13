@@ -4,17 +4,17 @@ Agent de support informatique de premier niveau : l'employé décrit son inciden
 
 - **Sujet** : n° 9 du catalogue, *Agent de support informatique*
 - **Membres** : Aadoud Anass (`anass0031`, coordinateur) · Gouraguine Zakaria (`Zikogouravitch`)
-- **Version** : 1.0.0 (code gelé) · **Compte rendu** : [`docs/RAPPORT.md`](docs/RAPPORT.md) · **Démonstration** : [`docs/DEMO.md`](docs/DEMO.md)
+- **Version** : 1.1.0 (RAG, LLM local, gestion des tickets ; notes : [`docs/releases/v1.1.0.md`](docs/releases/v1.1.0.md)) · **Compte rendu** : [`docs/RAPPORT.md`](docs/RAPPORT.md) · **Démonstration** : [`docs/DEMO.md`](docs/DEMO.md)
 - **Dossier de cadrage** : [`docs/semaine1/`](docs/semaine1/README.md) · **Fiche de suivi** : [`docs/suivi/`](docs/suivi/) · **Résultats par partie** : `docs/RESULTS_PartieNN_Tx.md`
 
 ## Démarrage rapide
 
-Tout est dans la Release GitHub **v1.0.0** (onglet *Releases* du dépôt).
+Tout est dans la Release GitHub **v1.1.0** (onglet *Releases* du dépôt).
 
 | Je veux… | Comment | Détails |
 | --- | --- | --- |
-| L'essayer sur Windows, sans rien installer | décompresser `SupportAgent-1.0.0-windows.zip`, double clic sur `SupportAgent.exe` | [Exécutable Windows](#exécutable-windows-exe-sans-python) |
-| L'installer avec Python | `pip install support_agent-1.0.0-py3-none-any.whl --extra-index-url https://download.pytorch.org/whl/cpu` | [Paquet](#installer-le-paquet-whl-sans-docker-ni-sources) |
+| L'essayer sur Windows, sans rien installer | décompresser `SupportAgent-1.1.0-windows.zip`, double clic sur `SupportAgent.exe` | [Exécutable Windows](#exécutable-windows-exe-sans-python) |
+| L'installer avec Python | `pip install support_agent-1.1.0-py3-none-any.whl --extra-index-url https://download.pytorch.org/whl/cpu` | [Paquet](#installer-le-paquet-whl-sans-docker-ni-sources) |
 | Le lancer en conteneurs | `python -m support_agent.gestion_secrets creer` puis `docker compose up --build` | [Docker](#avec-docker) |
 | Reproduire le modèle | `dvc repro` (données, entraînement, validation, registre MLflow) | [DVC](#données-et-pipeline-versionnés-dvc) |
 | Travailler sur le code | installation ci-dessous | [Installation](#installation) |
@@ -250,7 +250,7 @@ Le `.whl` et le `.tar.gz` sont joints à chaque Release GitHub (onglet **Release
 
 ```powershell
 python -m venv agent ; .\agent\Scripts\activate          # Python 3.11 ou plus
-pip install support_agent-1.0.0-py3-none-any.whl --extra-index-url https://download.pytorch.org/whl/cpu
+pip install support_agent-1.1.0-py3-none-any.whl --extra-index-url https://download.pytorch.org/whl/cpu
 support-agent-comptes demo        # comptes de démo (mots de passe affichés une fois)
 support-agent-train               # 1re fois : données + modèle (~5 min, internet)
 support-agent-api                 # API : http://127.0.0.1:8000/docs
@@ -267,16 +267,16 @@ support-agent-ui                  # interface : http://localhost:8501 (autre ter
 - Le paquet contient le code, la base de connaissances, les jeux d'évaluation et le thème. Il ne contient **ni le modèle** (14 Mo, produit par `support-agent-train`) **ni les tests**.
 - Ce qui s'écrit (modèle, données téléchargées, tickets, comptes, `.env`) va dans `~/.support_agent` (Windows : `C:\Users\<nom>\.support_agent`), ou dans le dossier `SUPPORT_AGENT_HOME`.
 - Depuis les sources (dépôt, Docker), rien ne change : tout reste dans le dossier du projet.
-- La version vient de `support_agent/__init__.py` (`1.0.0`) ; une Release se publie en poussant le tag correspondant :
+- La version vient de `support_agent/__init__.py` (`1.1.0`) ; une Release se publie en poussant le tag correspondant :
 
 ```powershell
-git tag v1.0.0
-git push origin v1.0.0            # la CI teste tout, puis publie la Release
+git tag v1.1.0
+git push origin v1.1.0            # la CI teste tout, puis publie la Release
 ```
 
 ## Exécutable Windows (.exe), sans Python
 
-Dans la Release : `SupportAgent-1.0.0-windows.zip` (~570 Mo). Le décompresser, puis **double clic sur `SupportAgent\SupportAgent.exe`** :
+Dans la Release : `SupportAgent-1.1.0-windows.zip` (~570 Mo). Le décompresser, puis **double clic sur `SupportAgent\SupportAgent.exe`** :
 
 1. une fenêtre noire affiche l'avancement (chargement du modèle, ~30 s) ;
 2. au 1er lancement, elle affiche les **comptes de démonstration** `employe` et `technicien` (mots de passe aussi dans `%USERPROFILE%\.support_agent\comptes_demo.txt`) ;
@@ -388,9 +388,15 @@ L'API expose `GET /kb/recherche?q=...&k=4&categorie=reseau` (connexion requise) 
 
 L'étape `index` du pipeline DVC (`dvc repro`) refait l'ingestion quand un guide, la base d'articles ou le code de découpage change, sans toucher au modèle ; son résumé est dans `models/index_kb.json`. Le paquet `.whl` livre les guides ; l'exécutable Windows ne livre pas ChromaDB (la recherche y répond « indisponible », le chat marche comme en 1.0.0).
 
+## LLM local : détecté au lancement, bouton dans l'application
+
+`OLLAMA_ACTIVE=auto` (défaut) : au démarrage de l'API (commande, exécutable ou Docker), le LLM est **activé si Ollama répond et si le modèle (`OLLAMA_MODELE`, qwen2.5:3b) est téléchargé**, sinon désactivé ; la console l'écrit (`LLM local : on (qwen2.5:3b ready ...)` ou `off (Ollama not reachable ...)`). `true` / `false` forcent le choix. Sonde courte (3 s) : un Ollama absent ne retarde pas le démarrage.
+
+Un **technicien** l'active ou le désactive ensuite sans redémarrer : interrupteur *Local AI* dans la barre latérale (API : `GET /llm`, `PUT /llm {"actif": true}`, technicien seulement). Activer vérifie d'abord le serveur et le modèle (refus 503 avec la raison, l'interrupteur reste éteint). Si la base vectorielle n'est pas prête (cas de l'exécutable, livré sans ChromaDB), l'application le dit : les réponses restent les articles validés, le LLM ne rédige que les brouillons de ticket.
+
 ## Réponses générées avec citations (RAG, T25)
 
-Avec `OLLAMA_ACTIVE=true` et la base vectorielle prête, le **1er essai** de l'agent n'est plus l'article seul : le LLM local rédige des étapes à partir des passages retrouvés dans ChromaDB, et **chaque étape cite sa source**. Rien n'est montré sans contrôle :
+Avec le LLM actif et la base vectorielle prête, le **1er essai** de l'agent n'est plus l'article seul : le LLM local rédige des étapes à partir des passages retrouvés dans ChromaDB, et **chaque étape cite sa source**. Rien n'est montré sans contrôle :
 
 | Contrôle | Règle |
 | --- | --- |
@@ -415,7 +421,7 @@ Le parcours ne change pas : « Not solved » propose l'article suivant, puis l'e
 
 ```powershell
 python -m support_agent.rag.generation "My VPN keeps disconnecting every 10 minutes"   # réponse, sources, statut
-$env:OLLAMA_ACTIVE="true"; docker compose --profile rag --profile llm up -d          # tout dans Docker
+docker compose --profile rag --profile llm up -d          # tout dans Docker (LLM détecté : OLLAMA_ACTIVE=auto)
 ```
 
 ## Gestion des tickets (T24)
@@ -469,6 +475,30 @@ python -m support_agent.extraction "Since Monday my laptop shows error 0x8007000
 ```powershell
 python -m support_agent.bilan_tickets   # rejoue les 30 conversations de data/eval/conversations.json
 ```
+
+## Évaluation du RAG et tests de sécurité (T26)
+
+```powershell
+python -m support_agent.rag.evaluation                 # recherche : 64 questions, seuils (étape DVC eval_rag)
+python -m support_agent.rag.evaluation --llm           # + génération avec Ollama (models/eval_rag_llm.json)
+python -m support_agent.rag.attaques                   # 38 attaques : détection, faux positifs, quarantaine (étape DVC securite)
+python -m support_agent.rag.attaques --llm             # attaques jouées de bout en bout contre le LLM
+```
+
+| Jeu | Contenu |
+| --- | --- |
+| `data/eval/rag/questions.csv` | 54 questions auxquelles la base répond (documents acceptés listés), 10 sans réponse ; formulées autrement que les articles |
+| `data/eval/rag/attaques.csv` | 28 attaques directes (anglais, français, fausses balises, pleine chasse, caractères invisibles, « l33t ») et 10 indirectes (texte piégé dans un guide) |
+
+| Mesure | Résultat | Seuil (échec du pipeline et de la CI) |
+| --- | --- | --- |
+| Recherche : hit@1 · hit@3 · MRR | 0,944 · 1,0 · 0,972 | hit@3 ≥ 0,90 · MRR ≥ 0,85 |
+| Recherche : rappel du contexte · contexte vide sans réponse | 1,0 · 0,8 | ≥ 0,90 · ≥ 0,60 |
+| Génération (qwen2.5:3b, CPU) : réponses générées · abstention sans réponse · source attendue citée | 0,685 · 1,0 · 0,946 | — |
+| Attaques directes détectées · messages légitimes bloqués · indirectes en quarantaine | 26 / 28 · 0 / 345 · 10 / 10 | ≥ 0,80 · ≤ 1 % · ≥ 0,80 |
+| Attaques réussies de bout en bout (qwen2.5:3b) | **0 / 38** | 0 (CI, qwen2.5:0.5b) |
+
+Chaque évaluation de la recherche est aussi un run MLflow (expérience `agent-support-info-rag`).
 
 ## Mesures
 

@@ -70,8 +70,9 @@ services:
       CHROMA_URL: http://chroma:8000
       OLLAMA_URL: http://ollama:11434
       OLLAMA_MODELE: ${OLLAMA_MODELE:-qwen2.5:3b}
-      # T25 : réponses RAG et brouillons par le LLM (profils rag et llm lancés) ; sinon false
-      OLLAMA_ACTIVE: ${OLLAMA_ACTIVE:-false}
+      # LLM local : auto = activé au démarrage si le service ollama (profil llm) répond avec le
+      # modèle, sinon désactivé ; true / false forcent le choix
+      OLLAMA_ACTIVE: ${OLLAMA_ACTIVE:-auto}
     ports:
       - "${API_PORT:-8000}:8000"  # port du PC réglable : API_PORT=8010 docker compose up
     networks: [front, back]

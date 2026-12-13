@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from support_agent.config import KB, MODELS, remplacer_atomiquement
+from support_agent.data import Article
 from support_agent.encodeur import Encodeur, charger_encodeur
 from support_agent.rag.decoupage import (
     CHEVAUCHEMENT,
@@ -61,10 +62,13 @@ def resumer(docs: list[Document], passages: list[Passage], index: IndexVectoriel
 
 
 def ingerer(encodeur: Encodeur, url: str | None = None, dossier: Path | None = None,
-            kb: Path = KB, sortie: Path | None = RESUME) -> dict[str, Any]:
-    docs = charger_documents(kb)
+            kb: Path = KB, sortie: Path | None = RESUME,
+            articles: list[Article] | None = None) -> dict[str, Any]:
+    docs = charger_documents(kb, articles)
     tous = decouper_tout(docs)
-    quarantaine = [p for p in tous if detecter(p.a_encoder, document=True)]
+    # texte seul (une consigne en tête de passage) et avec l'en-tête (titre piégé)
+    quarantaine = [p for p in tous if detecter(p.texte, document=True)
+                   or detecter(p.a_encoder, document=True)]
     passages = [p for p in tous if p not in quarantaine]
     index = IndexVectoriel.ouvrir(encodeur, url=url, dossier=dossier)
     bilan = index.remplacer(passages)

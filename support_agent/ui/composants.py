@@ -349,7 +349,7 @@ def historique(evenements: Sequence[dict[str, Any]]) -> str:
         libelle, icone = ACTIONS_HISTORIQUE.get(e.get("action", ""), (e.get("action"), "info"))
         quoi = esc(libelle)
         if e.get("action") in {"statut", "reouverture"} and e.get("vers"):
-            quoi += f" : {esc(STATUTS.get(e.get('de', ''), (e.get('de'),))[0] or '—')} → "
+            quoi += f": {esc(STATUTS.get(e.get('de', ''), (e.get('de'),))[0] or '—')} → "
             quoi += esc(STATUTS.get(e["vers"], (e["vers"],))[0])
         elif e.get("action") == "assignation":
             quoi = f"Assigned to {esc(e.get('vers') or 'nobody (back in the queue)')}"

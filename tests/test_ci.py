@@ -314,3 +314,16 @@ def test_gestion_des_tickets_dans_docker(ci: dict[str, Any]) -> None:
         assert attendu in run, attendu
     noms = [str(e.get("name")) for e in job["steps"]]
     assert noms.index(etape["name"]) < next(i for i, n in enumerate(noms) if "Rotation" in n)
+
+
+def test_evaluation_et_securite_du_rag(ci: dict[str, Any]) -> None:
+    """T26 : seuils de la recherche et de la sécurité dans le pipeline (job modele) ; 38
+    attaques jouées contre le LLM dans Docker, échec si une seule réussit (job docker)."""
+    modele = _commandes(ci["jobs"]["modele"])
+    assert "dvc repro" in modele
+    assert "support_agent.rag.evaluation --rapport" in modele
+    assert "support_agent.rag.attaques --rapport" in modele
+    docker = _commandes(ci["jobs"]["docker"])
+    assert "support_agent.rag.evaluation --llm -n 6" in docker
+    assert "support_agent.rag.attaques --llm" in docker
+    assert "Attaques réussies" in docker

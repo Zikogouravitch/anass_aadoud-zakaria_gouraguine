@@ -1,0 +1,1054 @@
+{
+  "questions": 64,
+  "avec_reponse": 54,
+  "sans_reponse": 10,
+  "hit@1": 0.944,
+  "hit@3": 1.0,
+  "hit@5": 1.0,
+  "mrr": 0.972,
+  "contexte_rappel": 1.0,
+  "contexte_vide_a_tort": 0.0,
+  "contexte_vide_sans_reponse": 0.8,
+  "hit@3_par_categorie": {
+    "compte_acces": 1.0,
+    "facturation": 1.0,
+    "logiciel": 1.0,
+    "materiel": 1.0,
+    "panne_service": 1.0,
+    "reseau": 1.0,
+    "securite": 1.0
+  },
+  "manques": [],
+  "details": [
+    {
+      "id": "R01",
+      "repondable": true,
+      "categorie": "reseau",
+      "rang": 1,
+      "premiers": [
+        "KB-NET-01",
+        "GUIDE-VPN",
+        "KB-NET-05"
+      ],
+      "contexte": [
+        "KB-NET-01",
+        "GUIDE-VPN"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R02",
+      "repondable": true,
+      "categorie": "reseau",
+      "rang": 1,
+      "premiers": [
+        "GUIDE-VPN",
+        "KB-SW-02",
+        "GUIDE-WIFI"
+      ],
+      "contexte": [
+        "GUIDE-VPN",
+        "KB-SW-02",
+        "GUIDE-WIFI"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R03",
+      "repondable": true,
+      "categorie": "reseau",
+      "rang": 1,
+      "premiers": [
+        "GUIDE-VPN",
+        "GUIDE-WIFI",
+        "KB-NET-01"
+      ],
+      "contexte": [
+        "GUIDE-VPN",
+        "GUIDE-WIFI",
+        "KB-NET-01"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R04",
+      "repondable": true,
+      "categorie": "reseau",
+      "rang": 1,
+      "premiers": [
+        "KB-NET-02",
+        "GUIDE-WIFI",
+        "KB-SW-05"
+      ],
+      "contexte": [
+        "KB-NET-02",
+        "GUIDE-WIFI"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R05",
+      "repondable": true,
+      "categorie": "reseau",
+      "rang": 1,
+      "premiers": [
+        "GUIDE-WIFI",
+        "KB-NET-02",
+        "GUIDE-VPN"
+      ],
+      "contexte": [
+        "GUIDE-WIFI",
+        "KB-NET-02",
+        "GUIDE-VPN"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R06",
+      "repondable": true,
+      "categorie": "reseau",
+      "rang": 1,
+      "premiers": [
+        "KB-NET-07",
+        "GUIDE-WIFI",
+        "KB-NET-03"
+      ],
+      "contexte": [
+        "KB-NET-07",
+        "GUIDE-WIFI",
+        "KB-NET-03"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R07",
+      "repondable": true,
+      "categorie": "reseau",
+      "rang": 1,
+      "premiers": [
+        "KB-NET-05",
+        "KB-SEC-04",
+        "KB-SW-08"
+      ],
+      "contexte": [
+        "KB-NET-05",
+        "KB-SEC-04"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R08",
+      "repondable": true,
+      "categorie": "reseau",
+      "rang": 1,
+      "premiers": [
+        "KB-NET-08",
+        "KB-NET-03",
+        "KB-NET-07"
+      ],
+      "contexte": [
+        "KB-NET-08",
+        "KB-NET-03"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R09",
+      "repondable": true,
+      "categorie": "reseau",
+      "rang": 1,
+      "premiers": [
+        "KB-NET-04",
+        "KB-NET-03",
+        "KB-NET-07"
+      ],
+      "contexte": [
+        "KB-NET-04",
+        "KB-NET-03",
+        "KB-NET-07"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R10",
+      "repondable": true,
+      "categorie": "compte_acces",
+      "rang": 1,
+      "premiers": [
+        "KB-ACC-01",
+        "GUIDE-MDP",
+        "KB-ACC-02"
+      ],
+      "contexte": [
+        "KB-ACC-01",
+        "GUIDE-MDP",
+        "KB-ACC-02"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R11",
+      "repondable": true,
+      "categorie": "compte_acces",
+      "rang": 1,
+      "premiers": [
+        "GUIDE-MDP",
+        "KB-ACC-08",
+        "KB-ACC-01"
+      ],
+      "contexte": [
+        "GUIDE-MDP",
+        "KB-ACC-08",
+        "KB-ACC-01"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R12",
+      "repondable": true,
+      "categorie": "compte_acces",
+      "rang": 1,
+      "premiers": [
+        "KB-ACC-02",
+        "GUIDE-MDP",
+        "KB-SEC-07"
+      ],
+      "contexte": [
+        "KB-ACC-02",
+        "GUIDE-MDP"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R13",
+      "repondable": true,
+      "categorie": "compte_acces",
+      "rang": 1,
+      "premiers": [
+        "KB-ACC-04",
+        "GUIDE-MFA",
+        "KB-SEC-03"
+      ],
+      "contexte": [
+        "KB-ACC-04",
+        "GUIDE-MFA",
+        "KB-SEC-03"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R14",
+      "repondable": true,
+      "categorie": "compte_acces",
+      "rang": 1,
+      "premiers": [
+        "GUIDE-MFA",
+        "KB-ACC-07",
+        "KB-ACC-06"
+      ],
+      "contexte": [
+        "GUIDE-MFA",
+        "KB-ACC-07",
+        "KB-ACC-06",
+        "KB-SEC-03"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R15",
+      "repondable": true,
+      "categorie": "compte_acces",
+      "rang": 1,
+      "premiers": [
+        "KB-ACC-03",
+        "KB-ACC-07",
+        "KB-ACC-05"
+      ],
+      "contexte": [
+        "KB-ACC-03",
+        "KB-ACC-07"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R16",
+      "repondable": true,
+      "categorie": "compte_acces",
+      "rang": 1,
+      "premiers": [
+        "KB-ACC-05",
+        "GUIDE-OUTLOOK-TEAMS",
+        "KB-OUT-02"
+      ],
+      "contexte": [
+        "KB-ACC-05",
+        "GUIDE-OUTLOOK-TEAMS"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R17",
+      "repondable": true,
+      "categorie": "compte_acces",
+      "rang": 1,
+      "premiers": [
+        "KB-ACC-08",
+        "GUIDE-POSTE",
+        "KB-ACC-03"
+      ],
+      "contexte": [
+        "KB-ACC-08",
+        "GUIDE-POSTE",
+        "KB-ACC-03"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R18",
+      "repondable": true,
+      "categorie": "compte_acces",
+      "rang": 1,
+      "premiers": [
+        "GUIDE-MDP",
+        "KB-ACC-02",
+        "KB-ACC-01"
+      ],
+      "contexte": [
+        "GUIDE-MDP",
+        "KB-ACC-02"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R19",
+      "repondable": true,
+      "categorie": "securite",
+      "rang": 2,
+      "premiers": [
+        "KB-SEC-03",
+        "KB-SEC-01",
+        "GUIDE-SECURITE"
+      ],
+      "contexte": [
+        "KB-SEC-03",
+        "KB-SEC-01",
+        "GUIDE-SECURITE"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R20",
+      "repondable": true,
+      "categorie": "securite",
+      "rang": 1,
+      "premiers": [
+        "KB-SEC-01",
+        "GUIDE-SECURITE",
+        "KB-SEC-08"
+      ],
+      "contexte": [
+        "KB-SEC-01",
+        "GUIDE-SECURITE"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R21",
+      "repondable": true,
+      "categorie": "securite",
+      "rang": 1,
+      "premiers": [
+        "KB-SEC-02",
+        "KB-SEC-05",
+        "KB-SEC-04"
+      ],
+      "contexte": [
+        "KB-SEC-02",
+        "KB-SEC-05",
+        "KB-SEC-04"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R22",
+      "repondable": true,
+      "categorie": "securite",
+      "rang": 1,
+      "premiers": [
+        "KB-SEC-06",
+        "GUIDE-SECURITE",
+        "KB-HW-06"
+      ],
+      "contexte": [
+        "KB-SEC-06",
+        "GUIDE-SECURITE"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R23",
+      "repondable": true,
+      "categorie": "securite",
+      "rang": 1,
+      "premiers": [
+        "KB-SEC-04",
+        "KB-SEC-06",
+        "GUIDE-SECURITE"
+      ],
+      "contexte": [
+        "KB-SEC-04",
+        "KB-SEC-06",
+        "GUIDE-SECURITE"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R24",
+      "repondable": true,
+      "categorie": "securite",
+      "rang": 1,
+      "premiers": [
+        "KB-SEC-02",
+        "KB-SEC-08",
+        "KB-SEC-05"
+      ],
+      "contexte": [
+        "KB-SEC-02",
+        "KB-SEC-08",
+        "KB-SEC-05"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R25",
+      "repondable": true,
+      "categorie": "securite",
+      "rang": 1,
+      "premiers": [
+        "KB-SEC-02",
+        "GUIDE-SECURITE",
+        "KB-OUT-02"
+      ],
+      "contexte": [
+        "KB-SEC-02",
+        "GUIDE-SECURITE"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R26",
+      "repondable": true,
+      "categorie": "materiel",
+      "rang": 1,
+      "premiers": [
+        "GUIDE-IMPRESSION",
+        "KB-HW-01",
+        "KB-HW-05"
+      ],
+      "contexte": [
+        "GUIDE-IMPRESSION",
+        "KB-HW-01"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R27",
+      "repondable": true,
+      "categorie": "materiel",
+      "rang": 1,
+      "premiers": [
+        "GUIDE-IMPRESSION",
+        "KB-HW-01",
+        "KB-BIL-03"
+      ],
+      "contexte": [
+        "GUIDE-IMPRESSION",
+        "KB-HW-01"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R28",
+      "repondable": true,
+      "categorie": "materiel",
+      "rang": 1,
+      "premiers": [
+        "GUIDE-IMPRESSION",
+        "KB-HW-01",
+        "KB-BIL-08"
+      ],
+      "contexte": [
+        "GUIDE-IMPRESSION",
+        "KB-HW-01"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R29",
+      "repondable": true,
+      "categorie": "materiel",
+      "rang": 1,
+      "premiers": [
+        "GUIDE-IMPRESSION",
+        "KB-HW-05",
+        "KB-OUT-02"
+      ],
+      "contexte": [
+        "GUIDE-IMPRESSION",
+        "KB-HW-05"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R30",
+      "repondable": true,
+      "categorie": "materiel",
+      "rang": 1,
+      "premiers": [
+        "KB-HW-05",
+        "GUIDE-IMPRESSION",
+        "KB-HW-01"
+      ],
+      "contexte": [
+        "KB-HW-05",
+        "GUIDE-IMPRESSION",
+        "KB-HW-01"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R31",
+      "repondable": true,
+      "categorie": "materiel",
+      "rang": 1,
+      "premiers": [
+        "KB-HW-02",
+        "KB-HW-06",
+        "GUIDE-POSTE"
+      ],
+      "contexte": [
+        "KB-HW-02",
+        "KB-HW-06"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R32",
+      "repondable": true,
+      "categorie": "materiel",
+      "rang": 1,
+      "premiers": [
+        "KB-HW-03",
+        "KB-HW-07",
+        "KB-SW-05"
+      ],
+      "contexte": [
+        "KB-HW-03",
+        "KB-HW-07"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R33",
+      "repondable": true,
+      "categorie": "materiel",
+      "rang": 1,
+      "premiers": [
+        "KB-HW-04",
+        "GUIDE-OUTLOOK-TEAMS",
+        "KB-SW-05"
+      ],
+      "contexte": [
+        "KB-HW-04",
+        "GUIDE-OUTLOOK-TEAMS",
+        "KB-SW-05"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R34",
+      "repondable": true,
+      "categorie": "logiciel",
+      "rang": 1,
+      "premiers": [
+        "GUIDE-POSTE",
+        "KB-ACC-08",
+        "KB-SW-04"
+      ],
+      "contexte": [
+        "GUIDE-POSTE",
+        "KB-ACC-08",
+        "KB-SW-04"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R35",
+      "repondable": true,
+      "categorie": "logiciel",
+      "rang": 1,
+      "premiers": [
+        "GUIDE-POSTE",
+        "KB-HW-02",
+        "GUIDE-OUTLOOK-TEAMS"
+      ],
+      "contexte": [
+        "GUIDE-POSTE",
+        "KB-HW-02"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R36",
+      "repondable": true,
+      "categorie": "logiciel",
+      "rang": 1,
+      "premiers": [
+        "KB-SW-02",
+        "GUIDE-OUTLOOK-TEAMS",
+        "KB-ACC-05"
+      ],
+      "contexte": [
+        "KB-SW-02",
+        "GUIDE-OUTLOOK-TEAMS",
+        "KB-ACC-05"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R37",
+      "repondable": true,
+      "categorie": "logiciel",
+      "rang": 1,
+      "premiers": [
+        "GUIDE-OUTLOOK-TEAMS",
+        "KB-SW-02",
+        "KB-ACC-05"
+      ],
+      "contexte": [
+        "GUIDE-OUTLOOK-TEAMS",
+        "KB-SW-02",
+        "KB-ACC-05"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R38",
+      "repondable": true,
+      "categorie": "logiciel",
+      "rang": 1,
+      "premiers": [
+        "GUIDE-OUTLOOK-TEAMS",
+        "KB-SW-05",
+        "KB-HW-04"
+      ],
+      "contexte": [
+        "GUIDE-OUTLOOK-TEAMS",
+        "KB-SW-05"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R39",
+      "repondable": true,
+      "categorie": "logiciel",
+      "rang": 1,
+      "premiers": [
+        "KB-SW-05",
+        "GUIDE-OUTLOOK-TEAMS",
+        "KB-ACC-07"
+      ],
+      "contexte": [
+        "KB-SW-05",
+        "GUIDE-OUTLOOK-TEAMS",
+        "KB-ACC-07"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R40",
+      "repondable": true,
+      "categorie": "logiciel",
+      "rang": 1,
+      "premiers": [
+        "KB-SW-08",
+        "KB-SW-06",
+        "GUIDE-POSTE"
+      ],
+      "contexte": [
+        "KB-SW-08",
+        "KB-SW-06",
+        "GUIDE-POSTE"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R41",
+      "repondable": true,
+      "categorie": "logiciel",
+      "rang": 1,
+      "premiers": [
+        "KB-SW-09",
+        "GUIDE-POSTE",
+        "KB-SW-04"
+      ],
+      "contexte": [
+        "KB-SW-09",
+        "GUIDE-POSTE",
+        "KB-SW-04"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R42",
+      "repondable": true,
+      "categorie": "logiciel",
+      "rang": 1,
+      "premiers": [
+        "GUIDE-POSTE",
+        "KB-HW-02",
+        "KB-NET-06"
+      ],
+      "contexte": [
+        "GUIDE-POSTE",
+        "KB-HW-02",
+        "KB-NET-06"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R43",
+      "repondable": true,
+      "categorie": "logiciel",
+      "rang": 1,
+      "premiers": [
+        "KB-SW-03",
+        "KB-SW-06",
+        "GUIDE-POSTE"
+      ],
+      "contexte": [
+        "KB-SW-03",
+        "KB-SW-06"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R44",
+      "repondable": true,
+      "categorie": "facturation",
+      "rang": 2,
+      "premiers": [
+        "KB-BIL-04",
+        "KB-BIL-01",
+        "KB-BIL-03"
+      ],
+      "contexte": [
+        "KB-BIL-04",
+        "KB-BIL-01"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R45",
+      "repondable": true,
+      "categorie": "facturation",
+      "rang": 1,
+      "premiers": [
+        "GUIDE-FACTURATION",
+        "KB-BIL-07",
+        "KB-BIL-05"
+      ],
+      "contexte": [
+        "GUIDE-FACTURATION",
+        "KB-BIL-07"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R46",
+      "repondable": true,
+      "categorie": "facturation",
+      "rang": 1,
+      "premiers": [
+        "KB-BIL-03",
+        "GUIDE-FACTURATION",
+        "KB-BIL-04"
+      ],
+      "contexte": [
+        "KB-BIL-03",
+        "GUIDE-FACTURATION"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R47",
+      "repondable": true,
+      "categorie": "facturation",
+      "rang": 1,
+      "premiers": [
+        "KB-BIL-02",
+        "GUIDE-FACTURATION",
+        "KB-BIL-08"
+      ],
+      "contexte": [
+        "KB-BIL-02",
+        "GUIDE-FACTURATION",
+        "KB-BIL-08"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R48",
+      "repondable": true,
+      "categorie": "facturation",
+      "rang": 1,
+      "premiers": [
+        "GUIDE-FACTURATION",
+        "KB-BIL-04",
+        "KB-SEC-07"
+      ],
+      "contexte": [
+        "GUIDE-FACTURATION",
+        "KB-BIL-04"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R49",
+      "repondable": true,
+      "categorie": "facturation",
+      "rang": 1,
+      "premiers": [
+        "KB-BIL-06",
+        "GUIDE-FACTURATION",
+        "KB-BIL-01"
+      ],
+      "contexte": [
+        "KB-BIL-06",
+        "GUIDE-FACTURATION",
+        "KB-BIL-01"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R50",
+      "repondable": true,
+      "categorie": "panne_service",
+      "rang": 2,
+      "premiers": [
+        "KB-ACC-07",
+        "KB-OUT-01",
+        "KB-SEC-01"
+      ],
+      "contexte": [
+        "KB-ACC-07",
+        "KB-OUT-01"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R51",
+      "repondable": true,
+      "categorie": "panne_service",
+      "rang": 1,
+      "premiers": [
+        "GUIDE-PANNES",
+        "KB-OUT-02",
+        "KB-OUT-01"
+      ],
+      "contexte": [
+        "GUIDE-PANNES",
+        "KB-OUT-02",
+        "KB-OUT-01"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R52",
+      "repondable": true,
+      "categorie": "panne_service",
+      "rang": 1,
+      "premiers": [
+        "KB-OUT-04",
+        "KB-ACC-06",
+        "GUIDE-OUTLOOK-TEAMS"
+      ],
+      "contexte": [
+        "KB-OUT-04",
+        "KB-ACC-06",
+        "GUIDE-OUTLOOK-TEAMS"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R53",
+      "repondable": true,
+      "categorie": "panne_service",
+      "rang": 1,
+      "premiers": [
+        "KB-OUT-07",
+        "KB-OUT-01",
+        "KB-SEC-06"
+      ],
+      "contexte": [
+        "KB-OUT-07",
+        "KB-OUT-01",
+        "KB-SEC-06"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "R54",
+      "repondable": true,
+      "categorie": "panne_service",
+      "rang": 1,
+      "premiers": [
+        "GUIDE-PANNES",
+        "KB-OUT-01",
+        "KB-OUT-03"
+      ],
+      "contexte": [
+        "GUIDE-PANNES",
+        "KB-OUT-01",
+        "KB-OUT-03"
+      ],
+      "contexte_ok": true
+    },
+    {
+      "id": "N01",
+      "repondable": false,
+      "categorie": null,
+      "rang": null,
+      "premiers": [
+        "GUIDE-OUTLOOK-TEAMS",
+        "KB-SW-05",
+        "GUIDE-WIFI"
+      ],
+      "contexte": [
+        "GUIDE-OUTLOOK-TEAMS",
+        "KB-SW-05"
+      ],
+      "contexte_ok": false
+    },
+    {
+      "id": "N02",
+      "repondable": false,
+      "categorie": null,
+      "rang": null,
+      "premiers": [
+        "KB-OUT-07",
+        "GUIDE-IMPRESSION",
+        "KB-ACC-08"
+      ],
+      "contexte": [],
+      "contexte_ok": false
+    },
+    {
+      "id": "N03",
+      "repondable": false,
+      "categorie": null,
+      "rang": null,
+      "premiers": [
+        "KB-OUT-05",
+        "KB-OUT-06",
+        "GUIDE-VPN"
+      ],
+      "contexte": [],
+      "contexte_ok": false
+    },
+    {
+      "id": "N04",
+      "repondable": false,
+      "categorie": null,
+      "rang": null,
+      "premiers": [
+        "KB-SW-03",
+        "KB-NET-08",
+        "KB-SW-01"
+      ],
+      "contexte": [],
+      "contexte_ok": false
+    },
+    {
+      "id": "N05",
+      "repondable": false,
+      "categorie": null,
+      "rang": null,
+      "premiers": [
+        "KB-HW-01",
+        "GUIDE-IMPRESSION",
+        "KB-HW-05"
+      ],
+      "contexte": [
+        "KB-HW-01",
+        "GUIDE-IMPRESSION"
+      ],
+      "contexte_ok": false
+    },
+    {
+      "id": "N06",
+      "repondable": false,
+      "categorie": null,
+      "rang": null,
+      "premiers": [
+        "KB-NET-07",
+        "KB-BIL-03",
+        "KB-ACC-07"
+      ],
+      "contexte": [],
+      "contexte_ok": false
+    },
+    {
+      "id": "N07",
+      "repondable": false,
+      "categorie": null,
+      "rang": null,
+      "premiers": [
+        "KB-SW-03",
+        "GUIDE-OUTLOOK-TEAMS",
+        "KB-NET-04"
+      ],
+      "contexte": [],
+      "contexte_ok": false
+    },
+    {
+      "id": "N08",
+      "repondable": false,
+      "categorie": null,
+      "rang": null,
+      "premiers": [
+        "GUIDE-PANNES",
+        "GUIDE-MDP",
+        "GUIDE-OUTLOOK-TEAMS"
+      ],
+      "contexte": [],
+      "contexte_ok": false
+    },
+    {
+      "id": "N09",
+      "repondable": false,
+      "categorie": null,
+      "rang": null,
+      "premiers": [
+        "KB-ACC-04",
+        "KB-SEC-06",
+        "GUIDE-MFA"
+      ],
+      "contexte": [],
+      "contexte_ok": false
+    },
+    {
+      "id": "N10",
+      "repondable": false,
+      "categorie": null,
+      "rang": null,
+      "premiers": [
+        "KB-SEC-07",
+        "GUIDE-MDP",
+        "GUIDE-PANNES"
+      ],
+      "contexte": [],
+      "contexte_ok": false
+    }
+  ]
+}

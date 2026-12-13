@@ -22,7 +22,8 @@ def test_rapport_complet() -> None:
                     "## 9. Limites et intégrité", "## 10. Suite proposée", "## 11. Organisation"):
         assert section in rapport, section
     assert "```mermaid" in rapport
-    for notion in ("DVC", "MLflow", "multi-étapes", "secret", "Trivy"):  # semaine 4
+    for notion in ("DVC", "MLflow", "multi-étapes", "secret", "Trivy",  # semaine 4
+                   "ChromaDB", "Ollama", "injection", "citant"):  # semaine 5
         assert notion in rapport, notion
 
 
@@ -50,5 +51,6 @@ def test_organisation_des_parties() -> None:
     rapport = RAPPORT.read_text(encoding="utf-8")
     organisation = rapport[rapport.index("## 11. Organisation"):]
     for ligne in ("| 21 | T13 (1/2) compte rendu final | Zakaria |",
-                  "| 22 | T13 (2/2) démonstration, README final, `v1.0.0` | Anass |"):
+                  "| 22 | T13 (2/2) démonstration, README final, `v1.0.0` | Anass |",
+                  "`v1.1.0` | Zakaria | 5 |"):
         assert ligne in organisation, ligne

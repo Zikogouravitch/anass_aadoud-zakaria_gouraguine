@@ -239,8 +239,9 @@ def test_erreurs_de_requete(client: TestClient) -> None:
 
 
 def test_health_et_predict(client: TestClient) -> None:
+    # llm : None tant que le LLM local n'est pas décidé (aucun appel au LLM ici)
     assert client.get("/health").json() == {"status": "ok", "modele_charge": True,
-                                            "version": __version__}
+                                            "version": __version__, "llm": None}
     r = client.post("/predict", json={"text": "My VPN keeps disconnecting"})
     assert r.status_code == 200 and r.json()["articles"][0]["id"] == "KB-NET-01"
     assert client.post("/predict", json={"text": "  "}).status_code == 422

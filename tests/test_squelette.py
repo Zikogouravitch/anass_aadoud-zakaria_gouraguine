@@ -15,9 +15,26 @@ from support_agent.data import (
 
 def test_settings_par_defaut(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("SEUIL_ABSTENTION", raising=False)
+    monkeypatch.delenv("OLLAMA_ACTIVE", raising=False)
     s = config.Settings(_env_file=None)  # type: ignore[call-arg]
     assert 0 < s.seuil_abstention < 1
-    assert s.ollama_active is False
+    assert s.ollama_active == "auto"  # LLM détecté au démarrage
+
+
+@pytest.mark.parametrize(("valeur", "attendu"), [("auto", "auto"), ("true", True),
+                                                  ("false", False), ("1", True)])
+def test_ollama_active_auto_ou_force(monkeypatch: pytest.MonkeyPatch, valeur: str,
+                                     attendu: object) -> None:
+    monkeypatch.setenv("OLLAMA_ACTIVE", valeur)
+    assert config.Settings(_env_file=None).ollama_active == attendu  # type: ignore[call-arg]
+
+
+def test_ollama_active_invalide(monkeypatch: pytest.MonkeyPatch) -> None:
+    from pydantic import ValidationError
+
+    monkeypatch.setenv("OLLAMA_ACTIVE", "peut-etre")
+    with pytest.raises(ValidationError):
+        config.Settings(_env_file=None)  # type: ignore[call-arg]
 
 
 def test_settings_lues_dans_environnement(monkeypatch: pytest.MonkeyPatch) -> None:

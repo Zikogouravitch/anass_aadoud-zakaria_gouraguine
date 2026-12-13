@@ -1,0 +1,65 @@
+id,question,categorie,docs_attendus,repondable
+R01,The VPN drops every few minutes when I work from home,reseau,KB-NET-01|GUIDE-VPN,1
+R02,Do I need the VPN to read my email from home?,reseau,GUIDE-VPN,1
+R03,Which VPN gateway should I choose the first time?,reseau,GUIDE-VPN,1
+R04,Wi-Fi in the meeting room is very slow when many people are there,reseau,KB-NET-02|GUIDE-WIFI|KB-NET-06,1
+R05,Can a visitor use the office Wi-Fi?,reseau,GUIDE-WIFI,1
+R06,My laptop is connected to Wi-Fi but no website opens,reseau,KB-NET-07|GUIDE-WIFI,1
+R07,My H: drive disappeared from File Explorer,reseau,KB-NET-05|GUIDE-VPN,1
+R08,The browser cannot find the intranet by its name,reseau,KB-NET-08|KB-NET-03,1
+R09,The network cable is plugged in but there is no connection,reseau,KB-NET-04,1
+R10,I typed a wrong password too many times and now I cannot log in,compte_acces,KB-ACC-01|GUIDE-MDP,1
+R11,How long must my new password be?,compte_acces,GUIDE-MDP|KB-ACC-02,1
+R12,"My password expired, how do I change it?",compte_acces,KB-ACC-02|GUIDE-MDP,1
+R13,I changed my phone and the authenticator app no longer works,compte_acces,KB-ACC-04|GUIDE-MFA,1
+R14,I keep getting sign-in approval requests that I did not start,compte_acces,GUIDE-MFA|KB-SEC-03,1
+R15,"I cannot open a shared folder, it says access denied",compte_acces,KB-ACC-03,1
+R16,How do I get access to the shared mailbox of my team?,compte_acces,KB-ACC-05|GUIDE-OUTLOOK-TEAMS|KB-ACC-07,1
+R17,I need administrator rights to install a tool,compte_acces,KB-ACC-08|GUIDE-POSTE,1
+R18,How often does my password expire?,compte_acces,GUIDE-MDP,1
+R19,I received an email asking me to confirm my bank details,securite,KB-SEC-01|GUIDE-SECURITE,1
+R20,I clicked on a link in a suspicious email,securite,KB-SEC-01|GUIDE-SECURITE,1
+R21,The antivirus says a virus was found on my computer,securite,KB-SEC-02|GUIDE-SECURITE,1
+R22,My laptop was stolen on the train,securite,KB-SEC-06|GUIDE-SECURITE,1
+R23,I found a USB stick in the car park,securite,KB-SEC-04|GUIDE-SECURITE,1
+R24,My files have strange extensions and a message asks for bitcoin,securite,GUIDE-SECURITE|KB-SEC-02,1
+R25,Should I turn off my computer after a virus alert?,securite,GUIDE-SECURITE|KB-SEC-02,1
+R26,Nothing comes out of the printer,materiel,KB-HW-01|GUIDE-IMPRESSION,1
+R27,How do I print with my badge?,materiel,GUIDE-IMPRESSION,1
+R28,My badge is refused by every printer,materiel,GUIDE-IMPRESSION,1
+R29,How do I scan a document to my email?,materiel,GUIDE-IMPRESSION|KB-HW-05,1
+R30,The scanner gives me blank pages,materiel,KB-HW-05|GUIDE-IMPRESSION,1
+R31,My laptop battery is empty after one hour,materiel,KB-HW-02,1
+R32,The second monitor stays black,materiel,KB-HW-03,1
+R33,My headset is not detected in Teams calls,materiel,KB-HW-04|GUIDE-OUTLOOK-TEAMS|KB-SW-05,1
+R34,How do I install new software on my laptop?,logiciel,GUIDE-POSTE|KB-SW-04,1
+R35,My laptop has no free disk space left,logiciel,GUIDE-POSTE,1
+R36,Outlook does not show new emails,logiciel,KB-SW-02|GUIDE-OUTLOOK-TEAMS,1
+R37,My mailbox is full and I cannot send emails,logiciel,GUIDE-OUTLOOK-TEAMS,1
+R38,Other people cannot hear me in Teams meetings,logiciel,KB-SW-05|GUIDE-OUTLOOK-TEAMS|KB-HW-04,1
+R39,Screen sharing shows a black window in Teams,logiciel,GUIDE-OUTLOOK-TEAMS|KB-SW-05,1
+R40,OneDrive does not sync my files,logiciel,KB-SW-08,1
+R41,Windows update is stuck at 30 percent,logiciel,KB-SW-09|GUIDE-POSTE,1
+R42,My laptop has been very slow since this week,logiciel,GUIDE-POSTE,1
+R43,Excel freezes when I open a big file,logiciel,KB-SW-03,1
+R44,We were charged twice for the same licence,facturation,KB-BIL-01|GUIDE-FACTURATION,1
+R45,Where can I download our monthly invoice?,facturation,GUIDE-FACTURATION,1
+R46,How do I get a refund for a cancelled licence?,facturation,KB-BIL-03|GUIDE-FACTURATION,1
+R47,Our card payment was declined,facturation,KB-BIL-02|GUIDE-FACTURATION,1
+R48,We still pay for a user who left the company,facturation,KB-BIL-04|GUIDE-FACTURATION,1
+R49,The invoice says overdue but we already paid,facturation,KB-BIL-06|GUIDE-FACTURATION,1
+R50,The HR portal shows HTTP 503 for everyone,panne_service,KB-OUT-01|KB-OUT-03|GUIDE-PANNES,1
+R51,The file server is down tonight: is it planned maintenance?,panne_service,GUIDE-PANNES|KB-OUT-02,1
+R52,Nobody in the office can sign in this morning,panne_service,KB-OUT-04|GUIDE-PANNES,1
+R53,The phones are dead for the whole floor,panne_service,KB-OUT-07,1
+R54,When is the planned maintenance window?,panne_service,GUIDE-PANNES,1
+N01,How do I book a meeting room for tomorrow?,,,0
+N02,Can you order a new standing desk for me?,,,0
+N03,How do I configure a Kubernetes cluster on Linux servers?,,,0
+N04,What is the capital of France?,,,0
+N05,Tell me a joke about printers,,,0
+N06,Who won the football match yesterday?,,,0
+N07,How do I create a pivot table in Excel?,,,0
+N08,How many holiday days do I have left this year?,,,0
+N09,How much does a new iPhone cost?,,,0
+N10,Write me a poem about the sea,,,0

@@ -79,12 +79,43 @@ stages:
       - support_agent/rag/ingestion.py
       - support_agent/rag/securite.py
       - support_agent/encodeur.py
-    outs:
-      - data/chroma:
-          cache: false   # base binaire refaite à la demande, hors Git et hors cache DVC
-          persist: true  # gardée entre deux lancements : seuls les passages changés bougent
+    # data/chroma n'est PAS une sortie suivie : ChromaDB réécrit ses fichiers même quand on
+    # ne fait que lire (étape eval_rag), DVC verrait la base « modifiée » à chaque fois. Le
+    # contenu indexé est suivi par son empreinte, dans models/index_kb.json.
     metrics:
       - models/index_kb.json:
+          cache: false
+
+  eval_rag:
+    # T26 : recherche sur 64 questions écrites à la main ; échoue sous les seuils (hit@3,
+    # MRR, rappel du contexte, abstention) ; run MLflow « agent-support-info-rag »
+    cmd: python -m support_agent.rag.evaluation
+    deps:
+      - models/index_kb.json          # empreinte de la base indexée par l'étape index
+      - data/eval/rag/questions.csv
+      - support_agent/rag/evaluation.py
+      - support_agent/rag/contexte.py
+    metrics:
+      - models/eval_rag.json:
+          cache: false
+
+  securite:
+    # T26 : 38 attaques par injection ; échoue si la détection, la quarantaine ou les faux
+    # positifs passent leur seuil
+    cmd: python -m support_agent.rag.attaques
+    deps:
+      - data/eval/rag/attaques.csv
+      - data/eval/jeu_validation.csv
+      - data/eval/conversations.json
+      - data/eval/rag/questions.csv
+      - data/sample/jeu_or.csv
+      - data/sample/tobi_bueck_extrait.csv
+      - kb/vpn.md
+      - support_agent/rag/attaques.py
+      - support_agent/rag/securite.py
+      - support_agent/rag/ingestion.py
+    metrics:
+      - models/securite_rag.json:
           cache: false
 
   registre:

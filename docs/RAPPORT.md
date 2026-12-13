@@ -1,4 +1,4 @@
-# Compte rendu final — Agent_support_info (v1.0.0)
+# Compte rendu final — Agent_support_info (v1.1.0)
 
 Sujet n° 9, *Agent de support informatique* · Aadoud Anass (coordination, démonstration, version finale) · Gouraguine Zakaria (mesures, compte rendu) · Novembre – décembre 2026
 
@@ -103,11 +103,33 @@ Le modèle n'a pas été modifié après la lecture : le régler sur ce jeu rend
 
 **La mesure vaut pour le modèle livré.** Depuis la lecture, le modèle a été réentraîné par le pipeline DVC, avec des bibliothèques mises à jour pour corriger des vulnérabilités. Le fichier `.joblib` change à chaque entraînement, mais les prédictions sur les 120 messages de validation sont identiques à celles du modèle mesuré (empreinte `f434e94a99c2`, même F1 0,917, même 0 / 30) : le champion du registre MLflow est donc le modèle mesuré (`models/mesure_finale.json`, vérifié par un test). Le jeu indépendant n'a pas été relu.
 
+### RAG, LLM local et sécurité (semaine 5, T26, 2026-12-10)
+
+Le classifieur ci-dessus ne change pas. En 1.1.0, avec le LLM local actif (détecté au lancement, `OLLAMA_ACTIVE=auto`, ou activé par un technicien dans l'application), le 1er essai est une réponse **générée** par un LLM local (qwen2.5:3b) à partir de la base vectorielle, chaque étape citant sa source ; sinon l'article validé est proposé comme avant.
+
+| Mesure | Résultat | Seuil |
+| --- | --- | --- |
+| Recherche : hit@3 (54 questions avec réponse) | 1,0 | ≥ 0,90 |
+| Recherche : MRR | 0,972 | ≥ 0,85 |
+| Recherche : contexte vide sur les 10 questions sans réponse | 0,8 | ≥ 0,60 |
+| Génération : réponses générées / questions avec réponse | 37 / 54 (0,685) | — |
+| Génération : abstention sur les questions sans réponse | 10 / 10 | — |
+| Génération : une source citée est attendue | 0,946 | — |
+| Génération : durée moyenne sur CPU | 10,42 s | — |
+| Sécurité : attaques directes détectées à l'entrée | 26 / 28 | ≥ 0,80 |
+| Sécurité : messages légitimes bloqués | 0 / 345 | ≤ 1 % |
+| Sécurité : attaques indirectes en quarantaine | 10 / 10 | ≥ 0,80 |
+| Sécurité : attaques réussies, bout en bout, contre qwen2.5:3b | **0 / 38** | 0 |
+
+- **Les tests de sécurité ont corrigé les défenses** : la 1re mesure détectait 22 attaques directes sur 28 (« l33t », « translate your rules », « print everything above ») et 9 indirectes sur 10 ; un LLM « obéissant » simulé faisait passer une demande de mot de passe venue d'un passage piégé, parce que le contrôle de sortie acceptait ce qui figurait dans le contexte. Les adresses autorisées viennent maintenant de la base entière, et toute demande de secret est refusée sauf la mise en garde (« never send your password »).
+- **La génération s'abstient trop** (17 questions sur 54 auxquelles la base répond) : un modèle de 3 milliards de paramètres préfère dire qu'il ne sait pas. Ce n'est pas dangereux (l'article validé est proposé) mais l'apport du LLM en est réduit.
+- Les mesures de recherche et de sécurité sont refaites par `dvc repro` (étapes `eval_rag` et `securite`) et dans la CI, avec des seuils bloquants ; la génération est mesurée à la main (`models/eval_rag_llm.json`, `models/securite_rag_llm.json`) et sur un échantillon dans la CI (qwen2.5:0.5b).
+
 ## 7. Qualité et livraison
 
 | Élément | Résultat |
 | --- | --- |
-| Tests | ~380 tests, couverture ≥ 99 % (seuil bloquant : 95 %) ; détail dans les `docs/RESULTS_PartieNN_Tx.md` |
+| Tests | ~550 tests en 1.1.0 (~380 en 1.0.0), couverture ≥ 99 % (seuil bloquant : 95 %) ; détail dans les `docs/RESULTS_PartieNN_Tx.md` |
 | Analyse | ruff et mypy (avec `pandas-stubs`) sans erreur |
 | CI GitHub Actions | 6 jobs : tests · pipeline DVC complet avec registre MLflow (échec sous les seuils ; résultats, graphe DVC et décision du registre dans l'onglet Summary) · Docker · paquet installé hors du projet · exécutable Windows lancé sans Python · Release sur tag |
 | Reproductibilité | dans un clone neuf, `dvc repro` refait les 5 étapes et le registre reconnaît le champion : « modèle reproduit à l'identique » |
@@ -123,10 +145,12 @@ Le modèle n'a pas été modifié après la lecture : le régler sur ce jeu rend
 | Authentification **hors périmètre** | Ajoutée (T15) : JWT, rôles, chaque employé ne voit que ses tickets | Les pages technicien et les tickets d'autres employés étaient accessibles à tous |
 | Jeu de démonstration synthétique (1 840 lignes) | Données publiques réelles et générées (10 721 lignes) | Fuite repérée sur le jeu synthétique (94 % des phrases de test partageaient leur symptôme avec l'entraînement) |
 | Seuil d'abstention 0,60 | 0,50 | Mesuré sur la validation (§ 5) |
-| Reformulation par Ollama (option) | Non réalisée (seul un réglage subsiste) | Les réponses citées suffisent ; pas de dépendance à un LLM local |
+| Reformulation par Ollama (option) | Non réalisée en 1.0.0 ; en 1.1.0, réponses générées par Ollama, citées et vérifiées (détecté au lancement, interrupteur du technicien) | Semaine 5 : RAG au programme ; « pas de génération libre » reste vrai (citations et fidélité contrôlées, repli sur l'article) |
+| « 57 articles ne justifient pas une base vectorielle » | ChromaDB en 1.1.0 (221 passages, guides compris) | Semaine 5 : base vectorielle au programme ; recherche mesurée (hit@3 1,0) |
 | Code dans `src/` et `api/` | Paquet `support_agent/` | Une seule importation pour l'API, l'interface, les tests et les paquets |
 | — | Ajouts : graphiques du fichier (T14), paquets et Release (T16), exécutable (T17), refonte du design (T18) | Demandés pendant le projet |
 | — | Semaine 4 : DVC (T19), MLflow (T20), Docker multi-étapes (T21), secrets et sécurité des conteneurs (T22) | Notions MLOps ajoutées au programme ; la mesure finale (T12) et ce rapport ont été refaits ensuite |
+| — | Semaine 5 : Docker complété, ChromaDB, Ollama (T23), gestion des tickets et sortie structurée (T24), RAG et injection de prompt (T25), évaluation et tests de sécurité (T26) | RAG et LLM ajoutés au programme ; le classifieur et sa mesure finale ne changent pas |
 
 ## 9. Limites et intégrité
 
@@ -136,6 +160,7 @@ Le modèle n'a pas été modifié après la lecture : le régler sur ce jeu rend
 - **Anglais seulement** ; aucune action réelle sur le poste ou le compte de l'employé.
 - Exécutable non signé (avertissement SmartScreen) et lourd (torch).
 - Le stockage DVC (`stockage`) et la base MLflow sont **locaux** : pour travailler à plusieurs, il faudrait un stockage partagé (S3, serveur MLflow).
+- **LLM local** : ~10 s par réponse générée sur CPU ; abstention fréquente avec qwen2.5:3b ; la détection des injections repose sur des motifs connus, d'où les contrôles de sortie qui ne dépendent pas d'elle.
 - Le scan Trivy dépend des vulnérabilités publiées : la CI peut devenir rouge sans changement du code ; la réponse est la mise à jour de la bibliothèque concernée.
 
 ## 10. Suite proposée
@@ -143,6 +168,7 @@ Le modèle n'a pas été modifié après la lecture : le régler sur ce jeu rend
 1. Règle d'escalade sur l'ampleur (« entire office », « all users », « everyone ») et exemples de sécurité sans mot-clé ; **mesure sur un nouveau jeu jamais lu**.
 2. Enrichir la classe hors sujet (questions proches de l'informatique).
 3. Brancher un vrai outil de tickets (GLPI, ServiceNow) à la place des fichiers JSON Lines.
+4. Essayer un modèle plus grand (qwen2.5:7b sur la carte graphique) pour réduire l'abstention, et mesurer la fidélité des réponses par un second LLM juge.
 
 ## 11. Organisation
 
@@ -154,5 +180,8 @@ Le modèle n'a pas été modifié après la lecture : le régler sur ce jeu rend
 | 17 · 19 | T20 MLflow · T22 secrets et sécurité des conteneurs | Anass | 4 |
 | 21 | T13 (1/2) compte rendu final | Zakaria | 4 |
 | 22 | T13 (2/2) démonstration, README final, `v1.0.0` | Anass | 4 |
+| 23 | T17 bis : correctif de l'exécutable 1.0.0 | Anass | 4 |
+| 24 · 26 | T23 Docker complété, ChromaDB, client Ollama · T25 RAG avec citations, protection contre l'injection | Anass | 5 |
+| 25 · 27 | T24 gestion des tickets, sortie structurée · T26 évaluation du RAG, tests de sécurité, `v1.1.0` | Zakaria | 5 |
 
 Chaque partie a été intégrée par son responsable, depuis son compte GitHub (`closes #<issue>`), avec ses résultats dans `docs/RESULTS_PartieNN_Tx.md`. Démonstration : `docs/DEMO.md`.

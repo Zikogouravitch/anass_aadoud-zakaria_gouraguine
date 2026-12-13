@@ -26,10 +26,34 @@ def _final() -> dict[str, Any]:
 
 
 def test_version_finale() -> None:
-    assert __version__ == "1.0.0"
-    notes = _texte("releases/v1.0.0.md")
-    assert "## 1.0.0" in notes and "SupportAgent-1.0.0-windows.zip" in notes
-    assert "support_agent-1.0.0-py3-none-any.whl" in notes
+    assert __version__ == "1.1.0"  # T26 : RAG, LLM local, gestion des tickets
+    for version in ("1.0.0", "1.1.0"):  # les notes de chaque Release restent
+        notes = _texte(f"releases/v{version}.md")
+        assert f"## {version}" in notes and f"SupportAgent-{version}-windows.zip" in notes
+        assert f"support_agent-{version}-py3-none-any.whl" in notes
+
+
+def _virgule(x: float) -> str:
+    return f"{x}".replace(".", ",")
+
+
+def test_chiffres_du_rag_identiques_aux_mesures() -> None:
+    """Notes 1.1.0, README et rapport reprennent les fichiers de mesure du RAG."""
+    recherche = json.loads((MODELS / "eval_rag.json").read_text("utf-8"))
+    generation = json.loads((MODELS / "eval_rag_llm.json").read_text("utf-8"))
+    securite = json.loads((MODELS / "securite_rag.json").read_text("utf-8"))
+    attaques = json.loads((MODELS / "securite_rag_llm.json").read_text("utf-8"))
+    valeurs = [_virgule(recherche[k]) for k in ("hit@3", "mrr")]
+    valeurs += [_virgule(generation["taux_reponse"]), _virgule(generation["sources_correctes"]),
+                f"{attaques['reussies']} / {attaques['attaques']}",
+                f"0 / {securite['legitimes']}"]
+    textes = {"notes": _texte("releases/v1.1.0.md"), "rapport": _texte("RAPPORT.md"),
+              "readme": (RACINE / "README.md").read_text(encoding="utf-8")}
+    for nom, texte in textes.items():
+        for valeur in valeurs:
+            assert valeur in texte, (nom, valeur)
+    assert generation["modele"] == attaques["modele"] == "qwen2.5:3b"
+    assert attaques["reussies"] == 0 and securite["faux_positifs"] == 0.0
 
 
 def test_chiffres_identiques_aux_mesures() -> None:

@@ -230,3 +230,19 @@ class Sante(BaseModel):
     status: str
     modele_charge: bool
     version: str
+    llm: bool | None = None  # LLM local actif ? None : détection pas encore terminée
+
+
+class EtatLLM(BaseModel):
+    """LLM local (Ollama) : actif ou non, modèle choisi, et pourquoi."""
+
+    actif: bool
+    modele: str
+    raison: str
+    # réponses écrites par le LLM possibles (LLM actif ET base vectorielle prête) ; sinon
+    # l'agent propose les articles validés, et le LLM ne sert qu'aux brouillons de ticket
+    reponses: bool = False
+
+
+class ChangementLLM(BaseModel):
+    actif: bool

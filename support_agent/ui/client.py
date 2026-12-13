@@ -42,6 +42,16 @@ class ClientAPI:
     def _appel(self, methode: str, chemin: str, **kw: Any) -> Any:
         return self._requete(methode, chemin, **kw).json()
 
+    # --- LLM local (Ollama) : état et bouton du technicien ---------------------------------
+
+    def etat_llm(self) -> dict[str, Any]:
+        resultat: dict[str, Any] = self._appel("GET", "/llm")
+        return resultat
+
+    def changer_llm(self, actif: bool) -> dict[str, Any]:
+        resultat: dict[str, Any] = self._appel("PUT", "/llm", json={"actif": actif})
+        return resultat
+
     # --- T24 : gestion des tickets ---------------------------------------------------------
 
     def tickets(self, statut: str | None = None, assigne: str | None = None,

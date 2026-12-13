@@ -32,7 +32,7 @@ from pydantic import BaseModel, Field
 from support_agent.rag.contexte import Contexte, recuperer
 from support_agent.rag.index import IndexVectoriel, Trouve
 from support_agent.rag.llm import LLMIndisponible, SortieInvalide
-from support_agent.rag.securite import TEMOIN, detecter, neutraliser, verifier_sortie
+from support_agent.rag.securite import TEMOIN, detecter, neutraliser, urls, verifier_sortie
 
 # part des mots d'une étape présents dans le passage cité (0,5 laissait passer une étape
 # de KB-HW-01 attribuée à GUIDE-IMPRESSION à l'essai)
@@ -156,6 +156,14 @@ class Generateur:
         self.index = index
         self.llm = llm
         self.k = k
+        self._urls: set[str] | None = None
+
+    @property
+    def urls_autorisees(self) -> set[str]:
+        """Adresses présentes dans la base (lue une fois) : les seules qu'une réponse cite."""
+        if self._urls is None:
+            self._urls = urls("\n".join(self.index.textes()))
+        return self._urls
 
     def contexte(self, question: str, categorie: str | None) -> Contexte:
         c = recuperer(self.index, question, k=self.k, categorie=categorie)
@@ -218,7 +226,7 @@ class Generateur:
         if not _mots(_ID.sub("", introduction)):  # vide ou rien qu'un identifiant
             introduction = ""
         g = Generation("reponse", introduction, etapes, technicien, raisons=raisons)
-        controle = verifier_sortie(g.texte(), contexte.texte())
+        controle = verifier_sortie(g.texte(), contexte.texte(), self.urls_autorisees)
         if not controle.valide:
             return Generation("refus", raisons=controle.raisons)
         cites = list(dict.fromkeys(e["source"] for e in etapes))

@@ -112,6 +112,10 @@ class IndexVectoriel:
         return {"passages": len(passages), "ajoutes": len(set(ids) - anciens),
                 "retires": len(retires)}
 
+    def textes(self) -> list[str]:
+        """Tous les passages de la base (pour la liste des adresses autorisées, T26)."""
+        return [str(d) for d in self._collection.get(include=["documents"])["documents"]]
+
     def section(self, doc_id: str, section: str) -> list[Trouve]:
         """Passages d'une section d'un document, dans l'ordre (score 1 : choisis, pas
         trouvés par similarité)."""

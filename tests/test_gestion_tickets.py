@@ -445,6 +445,7 @@ def test_api_extracteur_si_ollama_actif(monkeypatch: pytest.MonkeyPatch) -> None
     svc = main.Services(Bouchon(), Conversations(None), Tickets(None))
     assert svc.extracteur is None  # OLLAMA_ACTIVE=false : règles
     reglages.ollama_active = True
+    svc = main.Services(Bouchon(), Conversations(None), Tickets(None))
     vus: list[str] = []
     monkeypatch.setattr(main, "ClientOllama", lambda: "client")
     def extraire(d: str, c: Any) -> dict[str, Any]:

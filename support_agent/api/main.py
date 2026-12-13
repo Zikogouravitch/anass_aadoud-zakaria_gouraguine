@@ -33,11 +33,13 @@ from support_agent.api.schemas import (
     AssistRequete,
     AvisReponse,
     AvisRequete,
+    ChangementLLM,
     ChatReponse,
     ChatRequete,
     CommentaireRequete,
     ConnexionReponse,
     ConnexionRequete,
+    EtatLLM,
     MajTicket,
     PassageReponse,
     PredictReponse,
@@ -57,11 +59,25 @@ from support_agent.extraction import extraire
 from support_agent.modele import ModeleSupport
 from support_agent.rag.generation import Generateur
 from support_agent.rag.index import COMMANDE_INGESTION, IndexIndisponible, IndexVectoriel
-from support_agent.rag.llm import ClientOllama
+from support_agent.rag.llm import ClientOllama, LLMIndisponible
 from support_agent.securite import TechnicienDep, Utilisateur, UtilisateurDep, creer_jeton
 from support_agent.statistiques import calculer
 from support_agent.stockage import Conversations
 from support_agent.tickets import ActionRefusee, Statut, Ticket, Tickets, exporter_csv
+
+DELAI_SONDE = 3.0  # secondes : le démarrage n'attend pas un serveur Ollama absent
+
+
+def sonder_llm() -> tuple[bool, str]:
+    """Le LLM local est-il utilisable ? Serveur Ollama joignable ET modèle téléchargé."""
+    client = ClientOllama(delai=DELAI_SONDE)
+    try:
+        etat = client.etat()
+    except LLMIndisponible:
+        return False, f"Ollama not reachable at {client.url}"
+    if not etat["modele_present"]:
+        return False, f"model {client.modele} not downloaded (ollama pull {client.modele})"
+    return True, f"{client.modele} ready ({client.url})"
 
 
 class Services:
@@ -81,6 +97,11 @@ class Services:
         self._index = index
         self._extracteur = extracteur
         self._generateur = generateur
+        # fournis à la création (tests) : toujours utilisés, LLM actif ou non
+        self._fournis = (extracteur is not None, generateur is not None)
+        self._llm: bool | None = None  # None : pas encore décidé (OLLAMA_ACTIVE=auto)
+        self.llm_raison = ""
+        self._verrou_llm = threading.Lock()
         self._verrou = threading.Lock()
         self._verrou_index = threading.Lock()
         self.conversations = conversations if conversations is not None else Conversations()
@@ -124,18 +145,60 @@ class Services:
             return self._index
 
     @property
+    def llm_connu(self) -> bool | None:
+        """État du LLM sans le décider (pour /health : ne lance pas la détection)."""
+        return self._llm
+
+    @property
+    def llm_actif(self) -> bool:
+        """LLM local utilisé ? Décidé une fois : OLLAMA_ACTIVE=true / false, ou détection
+        (auto) au démarrage ; ensuite, seul un technicien le change (changer_llm)."""
+        with self._verrou_llm:
+            if self._llm is None:
+                choix = get_settings().ollama_active
+                if choix == "auto":
+                    self._llm, self.llm_raison = sonder_llm()
+                else:
+                    self._llm = bool(choix)
+                    self.llm_raison = f"OLLAMA_ACTIVE={str(self._llm).lower()}"
+                etat = "on" if self._llm else "off"
+                print(f"LLM local : {etat} ({self.llm_raison})", flush=True)
+            return self._llm
+
+    def changer_llm(self, actif: bool) -> None:
+        """Bouton de l'application : activer vérifie d'abord le serveur et le modèle (503
+        avec la raison sinon) ; désactiver revient aux articles et au brouillon par règles."""
+        if actif:
+            ok, raison = sonder_llm()
+            if not ok:
+                raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, raison)
+        else:
+            raison = "turned off in the application"
+        with self._verrou_llm:
+            self._llm, self.llm_raison = actif, raison
+        print(f"LLM local : {'on' if actif else 'off'} ({raison})", flush=True)
+
+    @property
     def extracteur(self) -> Extracteur | None:
-        """T24 : brouillon structuré par le LLM si OLLAMA_ACTIVE=true (sinon : règles)."""
-        if self._extracteur is None and get_settings().ollama_active:
+        """T24 : brouillon structuré par le LLM s'il est actif (sinon : règles)."""
+        if self._fournis[0]:
+            return self._extracteur
+        if not self.llm_actif:
+            return None
+        if self._extracteur is None:
             client = ClientOllama()
             self._extracteur = lambda description: extraire(description, client)
         return self._extracteur
 
     @property
     def generateur(self) -> Generateur | None:
-        """T25 : réponses RAG si OLLAMA_ACTIVE=true ET la base vectorielle est prête ; sinon
+        """T25 : réponses RAG si le LLM est actif ET la base vectorielle est prête ; sinon
         None (articles, comme en 1.0.0) et on réessaie au message suivant."""
-        if self._generateur is None and get_settings().ollama_active:
+        if self._fournis[1]:
+            return self._generateur
+        if not self.llm_actif:
+            return None
+        if self._generateur is None:
             try:
                 index = self.index
             except HTTPException:
@@ -179,6 +242,12 @@ def reponse_ticket(t: Ticket) -> TicketReponse:
     return TicketReponse(**t.en_dict(), en_retard=t.en_retard())
 
 
+def etat_du_llm(s: Services) -> EtatLLM:
+    actif = s.llm_actif
+    return EtatLLM(actif=actif, modele=get_settings().ollama_modele, raison=s.llm_raison,
+                   reponses=actif and s.generateur is not None)
+
+
 @contextmanager
 def refus() -> Iterator[None]:
     """Une règle de gestion refusée (transition, note, délai) devient un 409 explicite."""
@@ -199,6 +268,8 @@ def creer_app(modele: Modele | None = None, conversations: Conversations | None 
     async def cycle_de_vie(_: FastAPI) -> AsyncIterator[None]:
         if not svc.modele_charge:
             threading.Thread(target=svc.precharger, daemon=True).start()
+        # LLM local décidé tout de suite (détection en arrière-plan si OLLAMA_ACTIVE=auto)
+        threading.Thread(target=lambda: svc.llm_actif, daemon=True).start()
         yield
 
     app = FastAPI(title="Agent_support_info", version=__version__, lifespan=cycle_de_vie,
@@ -206,7 +277,20 @@ def creer_app(modele: Modele | None = None, conversations: Conversations | None 
     app.state.services = svc
     @app.get("/health", response_model=Sante)
     def sante(s: ServicesDep) -> Sante:
-        return Sante(status="ok", modele_charge=s.modele_charge, version=__version__)
+        return Sante(status="ok", modele_charge=s.modele_charge, version=__version__,
+                     llm=s.llm_connu)
+
+    @app.get("/llm", response_model=EtatLLM)
+    def etat_llm(s: ServicesDep, qui: UtilisateurDep) -> EtatLLM:
+        """LLM local : actif ou non, et pourquoi (détecté au démarrage ou choisi)."""
+        return etat_du_llm(s)
+
+    @app.put("/llm", response_model=EtatLLM)
+    def changer_llm(req: ChangementLLM, s: ServicesDep, qui: TechnicienDep) -> EtatLLM:
+        """Technicien : active (après vérification du serveur et du modèle) ou désactive le
+        LLM local sans redémarrer ; 503 avec la raison si Ollama ou le modèle manque."""
+        s.changer_llm(req.actif)
+        return etat_du_llm(s)
 
     @app.post("/login", response_model=ConnexionReponse)
     def connexion(req: ConnexionRequete, s: ServicesDep) -> ConnexionReponse:

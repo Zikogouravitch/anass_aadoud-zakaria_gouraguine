@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import zlib
 from typing import Any
@@ -12,6 +13,12 @@ import pytest
 
 from support_agent.kb import BaseConnaissances
 from support_agent.modele import Hyper, ModeleSupport
+from support_agent.ui.client import ClientAPI
+
+# Les tests n'utilisent jamais le vrai Ollama du poste (OLLAMA_ACTIVE=auto le détecterait) :
+# les tests du LLM remplacent la sonde ou le client (get_settings lit l'environnement à l'appel).
+os.environ["OLLAMA_ACTIVE"] = "false"
+VRAI_ETAT_LLM = ClientAPI.etat_llm  # remplacée pour l'interface (stats_vides), testée à part
 
 
 class FauxEncodeur:
@@ -74,6 +81,9 @@ def stats_vides(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(ClientAPI, "stats", lambda self: calculer([], [], []))
     # T24 : la page de suivi liste « My tickets » ; sans API dans les tests : aucun
     monkeypatch.setattr(ClientAPI, "mes_tickets", lambda self: [])
+    # LLM local : éteint (la barre latérale du technicien affiche l'interrupteur)
+    monkeypatch.setattr(ClientAPI, "etat_llm", lambda self: {
+        "actif": False, "modele": "qwen2.5:3b", "raison": "OLLAMA_ACTIVE=false"})
 
 
 # --- authentification (T15) -------------------------------------------------------------

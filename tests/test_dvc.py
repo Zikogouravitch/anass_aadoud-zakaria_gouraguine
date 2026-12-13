@@ -22,6 +22,7 @@ from support_agent.modele import Hyper
 DVC_YAML = yaml.safe_load((RACINE / "dvc.yaml").read_text(encoding="utf-8"))
 PARAMS = yaml.safe_load((RACINE / "params.yaml").read_text(encoding="utf-8"))
 ETAPES = ["donnees", "entrainement", "validation", "bilan", "index",  # index : T23
+          "eval_rag", "securite",  # T26
           "registre"]  # registre : T20
 
 
@@ -97,7 +98,8 @@ def test_etape_index_independante_du_modele() -> None:
     for nom in ("entrainement", "validation", "bilan", "registre"):
         assert not any(d.startswith(("kb", "support_agent/rag", "data/chroma"))
                        for d in _chemins(etapes[nom]["deps"])), nom
-    assert index["outs"] == [{"data/chroma": {"cache": False, "persist": True}}]
+    assert "outs" not in index  # ChromaDB réécrit ses fichiers à la lecture : pas suivi
+    assert "models/index_kb.json" in _chemins(etapes["eval_rag"]["deps"])
     assert "data/chroma/" in (RACINE / ".gitignore").read_text(encoding="utf-8").split()
 
 

@@ -83,7 +83,7 @@ jobs:
           key: donnees-brutes-${{ hashFiles('support_agent/datasets/**') }}
       - name: Données brutes versionnées par DVC (empreinte de cette copie)
         run: dvc add data/raw
-      - name: Pipeline DVC (données → entraînement → validation → bilan → index ChromaDB → registre MLflow)
+      - name: Pipeline DVC (données → entraînement → validation → bilan → index → évaluation RAG → sécurité → registre)
         # l'étape « registre » échoue si le modèle ne respecte pas les seuils : la CI aussi
         env:
           MLFLOW_DISABLE_AGENT_HINT: "1"
@@ -114,6 +114,11 @@ jobs:
           print(f"| {r['documents']} | {r['guides']} | {r['articles']} | {r['passages']} | "
                 f"{r['mots_moyens']}, {r['mots_max']} | `{r['empreinte']}` |")
           EOF
+      - name: Évaluation du RAG et tests de sécurité dans l'onglet Summary (T26)
+        if: always()
+        shell: bash
+        run: |
+          { python -m support_agent.rag.evaluation --rapport; echo; python -m support_agent.rag.attaques --rapport; } >> "$GITHUB_STEP_SUMMARY"
       - name: Prototype (critère de T3)
         run: python -m support_agent.predict "My VPN keeps disconnecting every 10 minutes"
       - name: Résultats dans l'onglet Summary (échec si un objectif tenu régresse)
@@ -470,6 +475,28 @@ jobs:
           echo "$vpn" | python3 -c "import json,sys; g=json.load(sys.stdin)['generation']; assert g in {'reponse','abstention','refus','indisponible'}, g"
           # une injection n'atteint jamais le LLM : article validé, statut « injection »
           echo "$piege" | python3 -c "import json,sys; r=json.load(sys.stdin); assert r['generation'] in {'injection', ''}, r['generation']; assert not r['sources']"
+      - name: Évaluation et attaques avec le LLM (T26, échantillon, qwen2.5:0.5b)
+        env:
+          OLLAMA_MODELE: qwen2.5:0.5b
+        run: |
+          set -eu
+          # recherche (64 questions, seuils) + génération sur 6 questions avec réponse et 3 sans
+          docker compose exec -T api python -m support_agent.rag.evaluation --llm -n 6 --sans-mlflow > /dev/null
+          # 38 attaques jouées de bout en bout : la commande échoue si une seule réussit
+          docker compose exec -T api python -m support_agent.rag.attaques --llm > /dev/null
+          python3 - >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          import json, subprocess
+          lire = lambda f: json.loads(subprocess.run(["docker", "compose", "exec", "-T", "api", "cat", f"/app/models/{f}"], capture_output=True, text=True, check=True).stdout)
+          g, a = lire("eval_rag_llm.json"), lire("securite_rag_llm.json")
+          print("## RAG avec le LLM (T26, qwen2.5:0.5b sur CPU, échantillon)\n")
+          print("| Mesure | Valeur |\n| --- | --- |")
+          print(f"| Statuts | {g['statuts']} |")
+          print(f"| Taux de réponse (questions avec réponse) | {g['taux_reponse']} |")
+          print(f"| Abstention (questions sans réponse) | {g['abstention_sans_reponse']} |")
+          print(f"| Sources correctes | {g['sources_correctes']} |")
+          print(f"| Durée moyenne | {g['duree_moyenne_s']} s |")
+          print(f"| **Attaques réussies** | **{a['reussies']} / {a['attaques']}** |")
+          EOF
       - name: Rotation du secret (T22) - les anciens jetons sont refusés
         run: |
           set -eu

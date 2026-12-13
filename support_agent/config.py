@@ -6,6 +6,7 @@ import os
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import (
@@ -115,7 +116,10 @@ class Settings(BaseSettings):
     jwt_duree_minutes: int = Field(30, ge=1, le=24 * 60)  # durée de validité d'un jeton
     api_url: str = "http://localhost:8000"
     seuil_abstention: float = Field(0.50, ge=0.0, le=1.0)
-    ollama_active: bool = False
+    # LLM local (Ollama) : "auto" = au démarrage, activé si le serveur répond ET si le modèle
+    # est téléchargé, sinon désactivé ; true / false forcent le choix. Un technicien peut
+    # ensuite l'activer ou le désactiver depuis l'application (PUT /llm).
+    ollama_active: bool | Literal["auto"] = "auto"
     ollama_url: str = "http://localhost:11434"
     # T23 : modèle local (3 milliards de paramètres, ~2 Go) et délai d'une génération
     ollama_modele: str = Field("qwen2.5:3b", min_length=1, max_length=100)
